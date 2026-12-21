@@ -1,0 +1,72 @@
+#include <one/flash.hpp>
+#include <ggml-cpp.h>
+#include <array>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace one::flash {
+namespace {
+
+/// Resolve Vulkan only after loading the system loader. Discovery must also work on machines without a driver.
+ggml_backend_dev_t adapter(const std::string &name) {
+    if (!name.starts_with("Vulkan")) {
+        throw DeviceUnavailable("Choose a Vulkan device, e.g. Vulkan0.");
+    }
+#ifdef ONE_TEST_CPU_ONLY
+    throw DeviceUnavailable("The test-only build has no Vulkan backend.");
+#else
+#ifdef _WIN32
+    static HMODULE loader = LoadLibraryExW(L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!loader) {
+        throw DeviceUnavailable("Install a graphics driver with a Vulkan loader.");
+    }
+#endif
+    const auto device = ggml_backend_dev_by_name(name.c_str());
+    if (!device || name != ggml_backend_dev_name(device)) {
+        throw DeviceUnavailable("Requested Vulkan adapter not found. Check the index and graphics driver.");
+    }
+    return device;
+#endif
+}
+
+void verify_compute(ggml_backend_t backend) {
+    ggml_context_ptr ctx(ggml_init({64 * 1024, nullptr, true}));
+    auto *graph = ggml_new_graph_custom(ctx.get(), 16, false);
+    auto *lhs = ggml_new_tensor_2d(ctx.get(), GGML_TYPE_F32, 4, 2);
+    auto *rhs = ggml_new_tensor_2d(ctx.get(), GGML_TYPE_F32, 4, 1);
+    auto *product = ggml_mul_mat(ctx.get(), lhs, rhs);
+    ggml_build_forward_expand(graph, product);
+    ggml_backend_buffer_ptr buffer(ggml_backend_alloc_ctx_tensors(ctx.get(), backend));
+    if (!buffer || !ggml_backend_supports_op(backend, product)) {
+        throw DeviceUnavailable("Vulkan matrix multiplication is unavailable.");
+    }
+    constexpr std::array<float, 8> matrix{1, 2, 3, 4, -1, 2, -3, 4};
+    constexpr std::array<float, 4> vector{2, -1, 3, 1};
+    ggml_backend_tensor_set(lhs, matrix.data(), 0, sizeof(matrix));
+    ggml_backend_tensor_set(rhs, vector.data(), 0, sizeof(vector));
+    if (ggml_backend_graph_compute(backend, graph) != GGML_STATUS_SUCCESS) {
+        throw DeviceUnavailable("Vulkan dispatch failed.");
+    }
+    std::array<float, 2> result{};
+    ggml_backend_tensor_get(product, result.data(), 0, sizeof(result));
+    if (result != std::array<float, 2>{13, -9}) {
+        throw DeviceUnavailable("The Vulkan compute check returned incorrect values.");
+    }
+}
+
+} // namespace
+
+std::string check_device(const std::string &name) try {
+    auto device = adapter(name);
+    ggml_backend_ptr backend(ggml_backend_dev_init(device, nullptr));
+    if (!backend) {
+        throw DeviceUnavailable("Could not initialize the requested Vulkan adapter.");
+    }
+    verify_compute(backend.get());
+    return ggml_backend_dev_description(device);
+} catch (const std::exception &error) {
+    throw DeviceUnavailable(error.what());
+}
+
+} // namespace one::flash

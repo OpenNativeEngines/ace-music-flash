@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.25)
+project(one_ace_flash VERSION 0.1.0 LANGUAGES C CXX)
+
+include(CTest)
+option(ONE_TEST_CPU_ONLY "Build graph tests without the Vulkan SDK. Disables inference in the CLI." OFF)
+if(ONE_TEST_CPU_ONLY AND NOT BUILD_TESTING)
+    message(FATAL_ERROR "CPU-only builds are for tests only")
+endif()
+if(MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+endif()
+
+include(cmake/inference.cmake)
+
+add_library(one-flash STATIC src/describe.cpp src/device.cpp)
+target_compile_features(one-flash PUBLIC cxx_std_20)
+target_include_directories(one-flash PUBLIC include)
+target_include_directories(one-flash SYSTEM PRIVATE "${ace_SOURCE_DIR}/src/cpp/src" "${llama_SOURCE_DIR}/vendor")
+target_link_libraries(one-flash PRIVATE llama ggml)
+if(ONE_TEST_CPU_ONLY)
+    target_compile_definitions(one-flash PRIVATE ONE_TEST_CPU_ONLY)
+endif()
+
+add_executable(one-ace-flash src/main.cpp)
+target_link_libraries(one-ace-flash PRIVATE one-flash)
+target_include_directories(one-ace-flash SYSTEM PRIVATE "${llama_SOURCE_DIR}/vendor")
+if(MSVC AND NOT ONE_TEST_CPU_ONLY)
+    target_link_libraries(one-flash PUBLIC delayimp)
+    target_link_options(one-flash PUBLIC /DELAYLOAD:vulkan-1.dll)
+endif()
+
+if(BUILD_TESTING)
+    option(ONE_REQUIRE_VULKAN "Require a working compute device in integration tests" OFF)
+    add_test(NAME check COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>
+        -DREQUIRE_VULKAN=${ONE_REQUIRE_VULKAN} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.cmake")
+    add_test(NAME describe COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/describe.cmake")
+endif()

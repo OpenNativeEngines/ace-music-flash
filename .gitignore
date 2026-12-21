@@ -1,0 +1,11 @@
+/build*/
+/out/
+*.safetensors
+*.gguf
+*.wav
+*.npy
+*.exe
+*.dll
+*.pdb
+/.vs/
+.DS_Store

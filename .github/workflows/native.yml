@@ -1,0 +1,54 @@
+name: Native inference
+on:
+  push:
+    branches: [main, 'dev/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 / MSVC / Vulkan
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install checked Vulkan SDK
+        run: ./ci/vulkan.ps1
+      - name: Build and test without a GPU
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --timeout 180
+
+  software-vulkan:
+    name: Software Vulkan / Mesa lavapipe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GGML_VK_VISIBLE_DEVICES: '0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Vulkan SDK and software driver
+        run: bash ci/vulkan.sh
+      - name: Build and exercise Vulkan without a physical GPU
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DONE_REQUIRE_VULKAN=ON
+          cmake --build build --parallel 4
+          ./build/one-ace-flash check
+          ctest --test-dir build --output-on-failure --timeout 300

@@ -1,0 +1,13 @@
+Open Native Engines — ACE Music v1 Flash
+Independent implementation. This project is not affiliated with or endorsed by ACE Music.
+ACE Music https://acemusic.ai
+
+The build uses ACE Music v1 Flash 0.3.3, Apache-2.0, and its looped Qwen
+patch for llama.cpp at ed2153e708de813c35559102aed43b3085179c27.
+https://github.com/ACE-Music/ACE-Music-V1-Flash
+https://github.com/ggml-org/llama.cpp
+
+ONE provides its own native CLI, device checks and integration tests.
+Third-party license texts for llama.cpp, acestep.cpp and nlohmann/json
+are included under licenses/. The SHA-256 implementation distributed with
+llama.cpp is public domain (Igor Pavlov).
