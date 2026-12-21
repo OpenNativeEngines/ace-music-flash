@@ -7,7 +7,7 @@ using nlohmann::json;
 constexpr int width = 64;
 
 json tower(Fixture &f, const std::string &base, bool audio) {
-    const int count = audio ? 2 : 1;
+    const int count = audio ? 24 : 1;
     for (int i = 0; i < count; ++i) {
         const auto key = base + ".transformer.layers." + std::to_string(i) + ".";
         f.add(key + "input_layernorm.weight", {width});
@@ -15,7 +15,14 @@ json tower(Fixture &f, const std::string &base, bool audio) {
         for (const auto *name : {"gate", "up", "down"}) {
             f.add(key + "mlp." + name + "_proj.weight", {width, width});
         }
-        if (i == 0) {
+        if (i >= 18) {
+            Fixture::Values values(16 * width);
+            for (int row = 0; row < 16; ++row) values[row * width + 1] = 1;
+            f.add(key + "refiner_key", {16, width});
+            f.add(key + "refiner_value", {16, width}, values);
+            f.add(key + "refiner_scale", {}, {0.125f});
+        }
+        if (!audio || i % 4 == 3) {
             for (const std::string name : {"q", "k", "v", "o"}) {
                 f.add(key + "self_attn." + name + "_proj.weight", {name == "q" ? 2 * width : width, width});
             }
@@ -61,10 +68,9 @@ void make_dit(const fs::path &dir) {
     f.add("model.proj_in.weight", {width, 4 * width, 1});
     f.add("model.proj_in.bias", {width});
 
-    Fixture::Values table(2 * width);
-    table[0] = 1;
-    table[width] = -1;
-    f.add("model.embeddings.ace_music_token_embed.weight", {2, width}, table);
+    Fixture::Values table(32768 * width);
+    for (int id = 0; id < 32768; ++id) table[id * width] = id % 2 ? -1 : 1;
+    f.add("model.embeddings.ace_music_token_embed.weight", {32768, width}, table);
     Fixture::Values projection(width * width);
     projection[0] = 1;
     f.add("model.embeddings.ace_music_token_proj.weight", {width, width}, projection);

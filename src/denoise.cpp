@@ -47,8 +47,14 @@ void projections(Weights &w, Dit &m) {
 
 } // namespace
 
-Values denoise(const std::filesystem::path &directory, const Window &window, ggml_backend_t backend) {
+Values denoise(const std::filesystem::path &directory, const Window &window, ggml_backend_t backend, GraphStats *stats) {
     Weights weights(directory);
+    const auto codes = weights.tensors.shape("model.embeddings.ace_music_token_embed.weight").at(0);
+    if (window.music_tokens.empty() || std::ranges::any_of(window.music_tokens, [codes](auto id) {
+            return id < 0 || id >= codes;
+        })) {
+        throw std::invalid_argument("Music token outside the audio codebook");
+    }
     Graph<Dit> graph(backend, 8192);
     auto &m = graph.model;
     m.backbone = load_tower(weights, "model");
@@ -75,7 +81,9 @@ Values denoise(const std::filesystem::path &directory, const Window &window, ggm
     request.steps = window.steps;
     request.sampler = window.sampler;
     request.full_context = true;
-    return dit_generate(&m, request);
+    auto latent = dit_generate(&m, request);
+    if (stats) *stats = graph.stats(weights);
+    return latent;
 }
 
 } // namespace one::flash

@@ -43,7 +43,7 @@ AudioDecoderBlock block(Weights &w, int i) {
 
 } // namespace
 
-Values decode(const std::filesystem::path &directory, const Values &latent, ggml_backend_t backend) {
+Values decode(const std::filesystem::path &directory, const Values &latent, ggml_backend_t backend, GraphStats *stats) {
     Weights w(directory);
     Graph<AudioDecoder> graph(backend, 4096);
     auto &m = graph.model;
@@ -60,7 +60,9 @@ Values decode(const std::filesystem::path &directory, const Values &latent, ggml
     w.upload(backend);
 
     const auto frames = static_cast<int>(latent.size() / m.latent_channels);
-    return audio_decoder_decode(&m, latent.data(), frames, 0, false);
+    auto pcm = audio_decoder_decode(&m, latent.data(), frames, 0, false);
+    if (stats) *stats = graph.stats(w);
+    return pcm;
 }
 
 } // namespace one::flash

@@ -19,6 +19,7 @@ public:
     ggml_tensor *norm(const std::string &name);
     ggml_tensor *zeros(const Shape &shape);
     void upload(ggml_backend_t backend);
+    std::size_t bytes() const { return ggml_backend_buffer_get_size(buffer.get()); }
 
     Tensors tensors;
     const nlohmann::json config;

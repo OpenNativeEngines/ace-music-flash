@@ -32,6 +32,11 @@ int main(int argc, char **) try {
     const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device)};
     const auto report = render(job, request, backend.get());
     require(report.at("sample_frames") == 3840, "Incorrect synthesis length");
+    for (const auto *stage : {"dit", "decoder"}) {
+        const auto &graph = report.at("audio_graphs").at(stage);
+        require(graph.at("weight_bytes") > 0 && graph.at("compute_bytes") > 0, "Missing model allocation sizes");
+        require(graph.at(argc > 1 ? "vulkan_nodes" : "cpu_nodes") > 0, "Selected device did not execute graph operations");
+    }
     require(fs::file_size(job.output) == 58 + 3840 * 8, "Unexpected song size");
     require(fs::file_size(job.latents) == 2 * 128 * 4, "Unexpected latent size");
     require(request.window.music_tokens == music, "Text-to-music path changed tokens");

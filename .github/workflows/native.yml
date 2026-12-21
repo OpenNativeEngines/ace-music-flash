@@ -28,11 +28,21 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DONE_REQUIRE_VULKAN=ON
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build --parallel 4
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ctest --test-dir build --output-on-failure --timeout 180
+          cmake --install build --prefix out --component one
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $deps = dumpbin /dependents .\out\one-ace-flash.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $deps
+          if ($deps -match '(?i)(python|llama|ggml|vcruntime|msvcp).*\.dll') { throw 'Unexpected runtime dependency' }
+          .\out\one-ace-flash.exe describe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build -E '-vulkan$' --output-on-failure --timeout 180
+      - name: Run Flash graphs on Windows with Mesa lavapipe
+        run: ./ci/lavapipe.ps1
 
   software-vulkan:
     name: Software Vulkan / Mesa lavapipe

@@ -67,6 +67,13 @@ A WAV contains 1,920 interleaved stereo frames per music ID at 48,000 Hz, with 3
 floating-point samples. Optional `--latents` writes raw little-endian float32 rows in
 `[music_tokens, 128]` order. Stage durations are in seconds and include weight loading.
 
+`audio_graphs` describes the final DiT backbone graph and decoder chunk. Each entry
+reports allocated weight and compute buffer sizes in bytes, counts of Vulkan and CPU
+nodes, and CPU operations grouped by type. These are graph assignments, excluding views
+and reshapes. They exclude language model execution, text encoding and the host inverse STFT.
+Buffer sizes are not peak VRAM measurements. Windows also reports the process peak working
+set in bytes when available.
+
 | Exit code | Error code | Action |
 | --- | --- | --- |
 | 0 | Success | Read the JSON result |
