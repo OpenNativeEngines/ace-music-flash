@@ -33,7 +33,7 @@ try {
         throw "Expected the Mesa CPU driver, got $result"
     }
     $result
-    ctest --test-dir build -R '-vulkan$' --output-on-failure --timeout 420
+    ctest --test-dir build -R '.*-vulkan$' --no-tests=error --output-on-failure --timeout 420
     if ($LASTEXITCODE) { throw 'Vulkan integration tests failed' }
 } finally {
     Remove-ItemProperty -Path $drivers -Name $manifest

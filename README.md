@@ -49,12 +49,14 @@ Two text encoders and the diffusion transformer turn them into latents. The deco
 
 ## Tests
 
-Windows CI builds the executable with MSVC, checks its runtime dependencies, then runs
-driver-independent tests and temporarily registers Mesa lavapipe on the hosted runner.
-A second job executes the same reduced models through software Vulkan on Linux.
-Tests create their own synthetic safetensors, tokenizers and configuration files. They cover
-the ten-second piano request and a full 768-frame replay with known latent values. No credentials
-or model downloads are needed. For local tests without a Vulkan SDK, configure with
+Windows CI builds with MSVC, checks runtime dependencies and runs `describe` and `check`
+on the installed executable. It temporarily registers Mesa lavapipe on the hosted runner.
+On both Windows and Linux, CI runs the regular and software Vulkan tests separately
+and fails if either group is empty.
+
+Library tests use synthetic safetensors, tokenizers and configuration files to verify WAV
+export for the ten-second piano example and a full 768-frame replay with known latent values.
+No credentials or model downloads are needed. For local tests without a Vulkan SDK, configure with
 `-DONE_TEST_CPU_ONLY=ON`. That build disables device inference in the CLI.
 
 ## Licensing
