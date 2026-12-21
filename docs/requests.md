@@ -79,6 +79,8 @@ reports allocated weight and compute buffer sizes in bytes, counts of Vulkan and
 nodes, and CPU operations grouped by type. Counts exclude views, reshapes, language model
 execution, text encoding and the host inverse STFT. Measure peak VRAM separately with
 a GPU profiler. Windows also reports the peak process working set in bytes when available.
+Graph counts and buffer sizes cannot establish GPU utilization. Use the optional
+[Windows measurement tool](gpu-usage.md) to sample GPU engine activity during rendering.
 
 | Exit code | Error code | Action |
 | --- | --- | --- |

@@ -1,0 +1,113 @@
+#include "cli.hpp"
+#include "device.hpp"
+#include "fixture.hpp"
+#include "render.hpp"
+#include "monitor.hpp"
+#include <chrono>
+#include <ggml-cpu.h>
+#ifdef _WIN32
+#include "pdh_query.hpp"
+#else
+#include <unistd.h>
+#endif
+
+namespace {
+
+using namespace one::flash;
+using namespace one::flash::cli;
+using Clock = std::chrono::steady_clock;
+
+ggml_backend_ptr open_backend(const std::string &device, bool synthetic) {
+#ifdef ONE_TEST_CPU_ONLY
+    if (device == "CPU" && synthetic) {
+        ggml_backend_ptr cpu(ggml_backend_cpu_init());
+        if (!cpu) throw DeviceUnavailable("Cannot initialize the test CPU backend");
+        return cpu;
+    }
+#endif
+    return open_device(device);
+}
+
+/// Repeat complete synthetic renders long enough for several one-second samples.
+json workload(const Generation &job, Request &request, ggml_backend_t backend, bool repeat) {
+    const auto start = Clock::now();
+    int renders = 0;
+    json result;
+    do {
+        if (renders) std::filesystem::remove(job.output);
+        result = render(job, request, backend);
+        ++renders;
+    } while (repeat && Clock::now() - start < std::chrono::seconds(6));
+    const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    return {
+        {"status", "draft"}, {"device", job.device}, {"adapter", result.at("driver")}, {"mode", result.at("mode")},
+        {"seed", request.window.seed}, {"steps", request.window.steps}, {"sampler", request.window.sampler},
+        {"music_tokens", result.at("music_tokens")}, {"sample_frames", result.at("sample_frames")},
+        {"renders", renders}, {"render_seconds", seconds}
+    };
+}
+
+void print_report(const json &report) {
+    const auto &usage = report.at("gpu_usage");
+    std::cerr << "Draft " << report.at("workload").get<std::string>() << " / " << report.at("device").get<std::string>()
+              << " (" << report.at("adapter").get<std::string>() << "), PID " << usage.at("pid") << ", "
+              << report.at("renders") << " render(s) in " << report.at("render_seconds") << " s\n";
+    if (usage.at("available")) {
+        std::cerr << "Process busiest engine: " << usage.at("mean_percent") << "% mean, " << usage.at("max_percent")
+                  << "% max over " << usage.at("samples") << " sample(s) in " << usage.at("seconds") << " s\n";
+        if (usage.contains("last_error")) std::cerr << "Partial measurement: " << usage.at("last_error") << '\n';
+    } else {
+        std::cerr << "GPU usage unavailable: " << usage.at("reason").get<std::string>() << '\n';
+    }
+    std::cout << report.dump() << '\n';
+}
+
+int run(int argc, Path::value_type **argv) {
+    Options options(argc, argv, 1);
+    if (options.take("--draft").empty()) {
+        return failure(2, "draft_required", "Use --draft to opt into this experimental operation");
+    }
+    const auto model = options.take("--model");
+    const auto path = options.required("--request");
+    const auto device = options.take("--device", "Vulkan0").string();
+    options.validate();
+    auto request = read_request(path);
+    const bool synthetic = model.empty();
+    if (!synthetic) verify_model(model, request.replay);
+    const auto backend = open_backend(device, synthetic);
+    test::Directory dir("gpu");
+    const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device};
+    if (synthetic) {
+        if (!request.replay) test::make_lm(dir.root / "lm");
+        test::make_dit(dir.root / "dit");
+        test::make_decoder(dir.root / "decoder");
+    }
+#ifdef _WIN32
+    const auto pid = GetCurrentProcessId();
+#else
+    const auto pid = getpid();
+#endif
+    gpu::Usage usage(pid, gpu::selected_adapter(backend.get()));
+#ifdef _WIN32
+    gpu::PdhQuery counters;
+    auto report = gpu::monitor(usage, counters, [&](bool measuring) {
+        return workload(job, request, backend.get(), measuring && synthetic);
+    });
+#else
+    auto report = workload(job, request, backend.get(), false);
+#endif
+    report["workload"] = synthetic ? "synthetic" : "checkpoint";
+    report["gpu_usage"] = usage.report();
+    print_report(report);
+    return 0;
+}
+
+} // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv) {
+#else
+int main(int argc, char **argv) {
+#endif
+    return one::flash::cli::invoke(argc, argv, run);
+}

@@ -29,6 +29,18 @@ without loading a driver or reading a checkpoint. `check` runs a known matrix pr
 the selected adapter. Generation requires a Vulkan device. The scheduler can assign individual
 operators to the CPU, and the final inverse STFT runs on the CPU.
 
+## Measure GPU usage on Windows (Draft)
+
+From the source tree after the build above, run a synthetic Flash generation without a checkpoint.
+
+```powershell
+.\build\tests\measure-gpu.exe --draft --device Vulkan0 --request examples/piano.json
+```
+
+The [measurement guide](docs/gpu-usage.md) explains the Windows counters, timing and JSON report.
+The tool measures this process's busiest engine on the selected adapter. It reports missing
+telemetry explicitly. A physical GPU measurement is still pending.
+
 ## Generate locally
 
 Use a local copy of the [supported checkpoint revision](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/tree/24af681c6be59f85cca8213a898de2e0b854ea04)
