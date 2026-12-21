@@ -104,6 +104,12 @@ Values Tensors::read(const std::string &name) {
     return slice(entry, 0, entry.count);
 }
 
+Values Tensors::block(const std::string &name, std::size_t offset, std::size_t count) {
+    const auto &entry = at(name);
+    if (offset > entry.count || count > entry.count - offset) throw std::runtime_error("Invalid range for " + name);
+    return slice(entry, offset, count);
+}
+
 Values Tensors::row(const std::string &name, std::size_t id) {
     const auto &entry = at(name);
     if (entry.shape.size() != 2 || id >= std::size_t(entry.shape.front())) {

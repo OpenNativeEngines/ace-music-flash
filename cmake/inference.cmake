@@ -30,3 +30,8 @@ FetchContent_Declare(llama
     PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=<SOURCE_DIR>/..
         "${GIT_EXECUTABLE}" apply "${ace_SOURCE_DIR}/src/cpp/llama.patch")
 FetchContent_MakeAvailable(llama)
+
+set(hash_dir "${llama_SOURCE_DIR}/vendor/hash")
+set_source_files_properties("${hash_dir}/sha1/sha1.c" PROPERTIES LANGUAGE CXX)
+add_library(one-hash STATIC "${hash_dir}/sha1/sha1.c" "${hash_dir}/sha256/sha256.c")
+target_include_directories(one-hash PRIVATE "${hash_dir}")

@@ -41,6 +41,7 @@ private:
 };
 
 void make_dit(const fs::path &dir);
+void make_lm(const fs::path &dir);
 void make_decoder(const fs::path &dir);
 
 } // namespace test

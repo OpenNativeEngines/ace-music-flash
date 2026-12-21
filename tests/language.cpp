@@ -1,0 +1,42 @@
+#include "fixture.hpp"
+#include "language.hpp"
+#include "vocabulary.hpp"
+#include "music.hpp"
+#include "render.hpp"
+#include <ggml-cpu.h>
+#include <cmath>
+
+using namespace one::flash;
+using namespace test;
+
+int main(int argc, char **) try {
+    Directory dir("language");
+    make_lm(dir.root / "lm");
+    const auto device = ggml_backend_dev_by_name(argc > 1 ? "Vulkan0" : "CPU");
+    require(device != nullptr, "Requested LM device unavailable");
+    auto model = load_language_model(dir.root / "lm", device);
+    const auto *vocab = llama_model_get_vocab(model.get());
+    require(llama_vocab_n_tokens(vocab) == 33028, "Incomplete vocabulary");
+    require(tokenize(model.get(), "<|00001|>") == std::vector<llama_token>{261}, "Music token not preserved");
+    const auto music = generate_tokens(model.get(), "Hi!\n", 2, 42);
+    require(music == std::vector<std::int32_t>{1, 1}, "Tied music projection or KV cache failed");
+    model.reset();
+
+    make_dit(dir.root / "dit");
+    make_decoder(dir.root / "decoder");
+    const auto path = dir.root / "song.json";
+    std::ofstream(path) << R"({"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1})";
+    auto request = read_request(path);
+    ggml_backend_ptr backend(ggml_backend_dev_init(device, nullptr));
+    require(bool(backend), "Cannot initialize synthesis device");
+    const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device)};
+    const auto report = render(job, request, backend.get());
+    require(report.at("sample_frames") == 3840, "Incorrect synthesis length");
+    require(fs::file_size(job.output) == 58 + 3840 * 8, "Unexpected song size");
+    require(fs::file_size(job.latents) == 2 * 128 * 4, "Unexpected latent size");
+    require(request.window.music_tokens == music, "Text-to-music path changed tokens");
+    return 0;
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}

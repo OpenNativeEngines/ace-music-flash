@@ -1,5 +1,6 @@
 #include "fixture.hpp"
 #include "inference.hpp"
+#include "output.hpp"
 #include <ggml-cpu.h>
 #include <ggml-cpp.h>
 #include <cmath>
@@ -37,6 +38,23 @@ int main(int argc, char **) try {
         energy += pcm[i] * pcm[i];
     }
     require(energy > 0.01, "Decoder produced silence");
+    const auto wav = dir.root / fs::path(u8"stéréo.wav");
+    const auto rows = dir.root / "latent.f32le";
+    write_output(wav, rows, pcm, latent);
+    require(fs::file_size(rows) == 768 * 128 * 4, "Wrong latent export size");
+    require(fs::file_size(wav) == 58 + 768 * 1920 * 8, "Wrong WAV size");
+    std::ifstream stream(wav, std::ios::binary);
+    std::string header(58, '\0');
+    stream.read(header.data(), header.size());
+    require(header.starts_with("RIFF") && header.substr(8, 8) == "WAVEfmt " &&
+            header.substr(50, 4) == "data", "Invalid WAV header");
+    require(header[20] == 3 && header[22] == 2 && header[34] == 32, "Expected stereo Float32");
+    std::vector<float> samples(pcm.size());
+    stream.read(reinterpret_cast<char *>(samples.data()), samples.size() * sizeof(float));
+    require(samples == pcm, "WAV samples do not match decoder output");
+    rejects<OutputError>([&] { write_output(wav, {}, pcm, latent); }, "Overwrote an existing WAV");
+    rejects<OutputError>([&] { write_output(dir.root / "discard.wav", rows, pcm, latent); }, "Overwrote latents");
+    require(!fs::exists(dir.root / "discard.wav"), "Partial output left behind");
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

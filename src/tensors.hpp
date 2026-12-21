@@ -19,6 +19,7 @@ public:
     bool contains(const std::string &name) const { return index.contains(name); }
     const Shape &shape(const std::string &name) const;
     Values read(const std::string &name);
+    Values block(const std::string &name, std::size_t offset, std::size_t count);
     Values row(const std::string &name, std::size_t id);
 
 private:

@@ -14,20 +14,22 @@ endif()
 include(cmake/inference.cmake)
 
 add_library(one-flash STATIC
-    src/describe.cpp src/device.cpp src/tensors.cpp
-    src/weights.cpp src/tower.cpp src/denoise.cpp src/decode.cpp src/kernels.cpp)
+    src/describe.cpp src/device.cpp src/tensors.cpp src/model.cpp src/request.cpp src/output.cpp
+    src/weights.cpp src/tower.cpp src/denoise.cpp src/decode.cpp src/kernels.cpp src/generate.cpp
+    src/vocabulary.cpp src/language.cpp src/language_weights.cpp src/music.cpp src/condition.cpp)
 target_compile_features(one-flash PUBLIC cxx_std_20)
 target_include_directories(one-flash PUBLIC include)
 target_include_directories(one-flash SYSTEM PRIVATE "${ace_SOURCE_DIR}/src/cpp/src"
     "${llama_SOURCE_DIR}/vendor" "${llama_SOURCE_DIR}/ggml/src")
-target_link_libraries(one-flash PRIVATE llama ggml)
+target_link_libraries(one-flash PRIVATE llama ggml one-hash)
 if(ONE_TEST_CPU_ONLY)
     target_compile_definitions(one-flash PRIVATE ONE_TEST_CPU_ONLY)
 endif()
 
 add_executable(one-ace-flash src/main.cpp)
 target_link_libraries(one-ace-flash PRIVATE one-flash)
-target_include_directories(one-ace-flash SYSTEM PRIVATE "${llama_SOURCE_DIR}/vendor")
+target_include_directories(one-ace-flash SYSTEM PRIVATE "${llama_SOURCE_DIR}/vendor"
+    "${llama_SOURCE_DIR}/include" "${llama_SOURCE_DIR}/ggml/include")
 if(MSVC AND NOT ONE_TEST_CPU_ONLY)
     target_link_libraries(one-flash PUBLIC delayimp)
     target_link_options(one-flash PUBLIC /DELAYLOAD:vulkan-1.dll)
@@ -36,6 +38,8 @@ endif()
 if(BUILD_TESTING)
     option(ONE_REQUIRE_VULKAN "Require a working compute device in integration tests" OFF)
     add_subdirectory(tests)
+    add_test(NAME cli COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")
     add_test(NAME check COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>
         -DREQUIRE_VULKAN=${ONE_REQUIRE_VULKAN} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.cmake")
     add_test(NAME describe COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>

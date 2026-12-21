@@ -1,32 +1,61 @@
 # ACE Music v1 Flash · Open Native Engines
 
-**Draft** · Independent native C++ engine for [ACE Music](https://acemusic.ai) on Windows x64 with Vulkan.
+**Draft** · Independent C++ engine for [ACE Music](https://acemusic.ai) on Windows x64 with Vulkan.
+One request produces one stereo WAV of up to 30.72 seconds. No Python runtime, prebuilt ACE
+worker, background service or network connection is needed at inference time.
 
-The first milestone is a single 30.72-second window. A synthetic test loads a reduced
-Flash network from safetensors, runs both text encoders, predicts 768 latent frames
-and decodes 48 kHz stereo. The CLI exposes the proposed
-[ONE](https://github.com/OpenNativeEngines/spec) contract and checks a Vulkan matrix product.
-Model inference in the CLI and hardware validation on Radeon and GeForce are pending.
+**Validation so far** covers reduced synthetic networks. Real checkpoint quality, latency,
+VRAM use and compatibility with Radeon and GeForce are unverified. This is an engineering
+preview. There is no signed binary release.
 
-## Build and check
+## Build
 
-Use an x64 Visual Studio 2022 developer prompt with CMake 3.25+, Ninja, Git and the Vulkan SDK
-(CI uses 1.4.357.0). Configuration downloads two source archives and checks their SHA-256 digests.
+In an x64 Visual Studio 2022 developer prompt, with CMake 3.25+, Ninja, Git and the Vulkan SDK
+(CI uses 1.4.357.0), run the following commands. Configuration downloads two source archives
+and checks their SHA-256 digests.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
-.\build\one-ace-flash.exe describe
-.\build\one-ace-flash.exe check --device Vulkan0
+$engine = ".\build\one-ace-flash.exe"
+& $engine describe
+& $engine check --device Vulkan0
 ```
 
-`describe` needs no model or driver. `check` requires a working Vulkan adapter and returns
-exit code 3 when unavailable. The test-only configuration `-DONE_TEST_CPU_ONLY=ON` leaves
-the production CLI's Vulkan operations disabled.
+`describe` reports the proposed [ONE](https://github.com/OpenNativeEngines/spec) contract
+without loading a driver or reading a checkpoint. `check` runs a known matrix product on
+the selected adapter. Generation requires a Vulkan device. The scheduler can assign individual
+operators to the CPU, and the final inverse STFT runs on the CPU.
+
+## Generate locally
+
+Use a local copy of the [supported checkpoint revision](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/tree/24af681c6be59f85cca8213a898de2e0b854ea04)
+only under the [applicable model terms](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).
+Keep the original file layout. The engine verifies file sizes and digests before inference.
+It never downloads weights or writes a converted checkpoint. See the [request guide](docs/requests.md)
+for required files, defaults, replay mode and error codes.
+
+```powershell
+$model = "D:\models\ACE-Music-V1-Flash"
+& $engine check --model $model
+& $engine generate_audio --draft --model $model --request examples/piano.json --output piano.wav
+```
+
+The example supplies a music plan. The native looped language model creates music tokens.
+Two text encoders and the diffusion transformer turn them into latents. The decoder writes
+48 kHz stereo float audio. Automatic planning, ABC scores and long tracks are outside this draft.
+
+## Tests
+
+Windows CI builds the Vulkan executable with MSVC and runs driver-independent tests.
+A second job uses Mesa lavapipe on Linux to execute the same reduced models through Vulkan.
+Tests create their own tiny safetensors, tokenizers and configuration files. No credentials
+or model downloads are needed. For local tests without a Vulkan SDK, configure with
+`-DONE_TEST_CPU_ONLY=ON`. That build disables device inference in the CLI.
 
 ## Licensing
 
-Source code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for upstream credits.
-[Model terms](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)
-apply separately. No checkpoints, model configurations or prebuilt workers are distributed here.
+The engine source is [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for upstream credits.
+The source license does not grant model rights. No checkpoints, model configurations
+or prebuilt workers are distributed here.

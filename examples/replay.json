@@ -1,0 +1,9 @@
+{
+  "mode": "replay",
+  "music_tokens": [17, 100, 5, 299],
+  "prompt_ids": [1, 2],
+  "lyric_ids": [3],
+  "seed": 42,
+  "steps": 2,
+  "sampler": "euler"
+}

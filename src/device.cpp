@@ -1,5 +1,5 @@
 #include <one/flash.hpp>
-#include <ggml-cpp.h>
+#include "device.hpp"
 #include <array>
 #ifdef _WIN32
 #include <windows.h>
@@ -57,16 +57,21 @@ void verify_compute(ggml_backend_t backend) {
 
 } // namespace
 
-std::string check_device(const std::string &name) try {
+ggml_backend_ptr open_device(const std::string &name) try {
     auto device = adapter(name);
     ggml_backend_ptr backend(ggml_backend_dev_init(device, nullptr));
     if (!backend) {
         throw DeviceUnavailable("Could not initialize the requested Vulkan adapter.");
     }
     verify_compute(backend.get());
-    return ggml_backend_dev_description(device);
+    return backend;
 } catch (const std::exception &error) {
     throw DeviceUnavailable(error.what());
+}
+
+std::string check_device(const std::string &name) {
+    const auto backend = open_device(name);
+    return ggml_backend_dev_description(ggml_backend_get_device(backend.get()));
 }
 
 } // namespace one::flash
