@@ -2,9 +2,11 @@
 
 **Draft** · Independent native C++ engine for [ACE Music](https://acemusic.ai) on Windows x64 with Vulkan.
 
-The first milestone is a single 30.72-second window. This initial build exposes the proposed
-[ONE](https://github.com/OpenNativeEngines/spec) contract and tests a Vulkan matrix product.
-Audio generation is under development. Hardware validation on Radeon and GeForce is pending.
+The first milestone is a single 30.72-second window. A synthetic test loads a reduced
+Flash network from safetensors, runs both text encoders, predicts 768 latent frames
+and decodes 48 kHz stereo. The CLI exposes the proposed
+[ONE](https://github.com/OpenNativeEngines/spec) contract and checks a Vulkan matrix product.
+Model inference in the CLI and hardware validation on Radeon and GeForce are pending.
 
 ## Build and check
 

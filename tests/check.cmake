@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+
 # No driver, an unavailable index and an explicitly requested CPU must never trigger generation.
 function(expect_unavailable device)
     execute_process(COMMAND "${CLI}" check --device "${device}"

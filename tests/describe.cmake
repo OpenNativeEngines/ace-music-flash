@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+
 execute_process(COMMAND "${CLI}" describe
     RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics)
 if(NOT status EQUAL 0)
