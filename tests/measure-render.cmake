@@ -31,3 +31,11 @@ elseif(WIN32)
         message(FATAL_ERROR "Expected a sustained sample and human summary: ${output}")
     endif()
 endif()
+
+execute_process(COMMAND "${TOOL}" --draft --device "${DEVICE}" --request "${CMAKE_CURRENT_LIST_DIR}/../examples/replay.json"
+    OUTPUT_VARIABLE replay COMMAND_ERROR_IS_FATAL ANY)
+string(JSON mode GET "${replay}" mode)
+string(JSON frames GET "${replay}" sample_frames)
+if(NOT mode STREQUAL "replay" OR NOT frames EQUAL 7680)
+    message(FATAL_ERROR "Unexpected synthetic replay: ${replay}")
+endif()

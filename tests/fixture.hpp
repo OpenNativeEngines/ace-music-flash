@@ -40,6 +40,9 @@ private:
     Values bytes;
 };
 
+inline constexpr int dit_text_rows = 260;
+inline constexpr int non_finite_lyric_id = dit_text_rows - 1;
+
 void make_dit(const fs::path &dir);
 void make_lm(const fs::path &dir);
 void make_decoder(const fs::path &dir);

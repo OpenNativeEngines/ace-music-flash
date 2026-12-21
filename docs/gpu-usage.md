@@ -18,6 +18,11 @@ the output length. The measurement window depends on how long rendering takes.
 Once the counters are ready, the tool repeats whole synthetic renders for at least six
 seconds. It finishes a single render if setup fails or the adapter is ineligible.
 
+For [synthetic replay](../examples/replay.json), the mini model accepts `prompt_ids`
+from 0 to 259 and `lyric_ids` from 0 to 258. It reserves lyric ID 259 for an error
+test. Out-of-range IDs return `invalid_request` (exit 2) before rendering. Use `--model`
+for the full [replay ID ranges](requests.md#replay).
+
 To measure **one** generation with an authorized local checkpoint, add
 `--model D:\models\ACE-Music-V1-Flash`. The usual [model and request checks](requests.md)
 apply. A failed model check stops the run. The tool never fetches weights. It cleans up
@@ -31,6 +36,7 @@ and reads [formatted values for all instances](https://learn.microsoft.com/en-us
 It takes the [LUID and single node bit](https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceIDProperties.html)
 from the physical device opened by ggml. It matches the current PID, both LUID halves and
 the node index in `pid_<pid>_luid_<high>_<low>_phys_<index>_eng_<id>_engtype_<type>`.
+The engine ID must be numeric. The type name after `_engtype_` may be empty.
 The instance layout is a Windows provider convention. The Vulkan device number and
 display name alone cannot identify the counter.
 

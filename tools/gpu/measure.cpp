@@ -3,8 +3,13 @@
 #include "fixture.hpp"
 #include "render.hpp"
 #include "monitor.hpp"
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <format>
 #include <ggml-cpu.h>
+#include <span>
+#include <string_view>
 #ifdef _WIN32
 #include "pdh_query.hpp"
 #else
@@ -16,6 +21,13 @@ namespace {
 using namespace one::flash;
 using namespace one::flash::cli;
 using Clock = std::chrono::steady_clock;
+
+void check_replay_ids(std::string_view field, std::span<const std::int32_t> ids, int count) {
+    if (std::ranges::any_of(ids, [count](auto id) { return id >= count; })) {
+        throw RequestError(std::format("Synthetic replay supports {} from 0 to {}. Use --model for larger IDs.",
+                                       field, count - 1));
+    }
+}
 
 ggml_backend_ptr open_backend(const std::string &device, bool synthetic) {
 #ifdef ONE_TEST_CPU_ONLY
@@ -73,7 +85,12 @@ int run(int argc, Path::value_type **argv) {
     options.validate();
     auto request = read_request(path);
     const bool synthetic = model.empty();
-    if (!synthetic) verify_model(model, request.replay);
+    if (!synthetic) {
+        verify_model(model, request.replay);
+    } else if (request.replay) {
+        check_replay_ids("prompt_ids", request.window.prompt_ids, test::dit_text_rows);
+        check_replay_ids("lyric_ids", request.window.lyric_ids, test::non_finite_lyric_id);
+    }
     const auto backend = open_backend(device, synthetic);
     test::Directory dir("gpu");
     const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device};

@@ -35,7 +35,7 @@ public:
         }
         luid = std::format("0x{:08x}_0x{:08x}", adapter.high, adapter.low);
         physical = std::countr_zero(adapter.node_mask);
-        const auto pattern = std::format("pid_{}_luid_{}_phys_{}_eng_[0-9]+_engtype_.+", pid, luid, physical);
+        const auto pattern = std::format("pid_{}_luid_{}_phys_{}_eng_[0-9]+_engtype_.*", pid, luid, physical);
         engine.assign(std::wstring(pattern.begin(), pattern.end()), std::regex_constants::icase);
     }
 

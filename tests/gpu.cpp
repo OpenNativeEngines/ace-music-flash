@@ -55,6 +55,15 @@ void reject_invalid_counters() {
     }
 }
 
+void include_engines_without_a_type_name() {
+    gpu::Usage usage(42, discrete);
+    usage.sample(1.0, {{L"pid_42_luid_0x00000012_0x000000ab_phys_0_eng_0_engtype_3D", 0},
+                       {L"pid_42_luid_0x00000012_0x000000ab_phys_0_eng_6_engtype_", 95}});
+    const auto report = usage.report();
+    require(report.at("available") && report.at("mean_percent") == 95 && report.at("max_percent") == 95,
+            "The busiest engine can have an empty type name");
+}
+
 void reject_malformed_instance_names() {
     gpu::Usage usage(42, discrete);
     usage.sample(1.0, {{L"pid_42_luid_0x00000012_0x000000ab_phys_0_eng_0", 10},
@@ -119,6 +128,7 @@ int main() try {
     no_process_counters();
     require_complete_interval();
     reject_invalid_counters();
+    include_engines_without_a_type_name();
     reject_malformed_instance_names();
     show_missing_intervals();
     require_unique_adapter();

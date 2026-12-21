@@ -46,7 +46,7 @@ int main(int argc, char **) try {
     rejects<std::invalid_argument>([&] { denoise(dir.root / "dit", window, backend.get()); }, "Invalid code reached ggml");
     if (!vulkan) {
         window.music_tokens[1] = 1;
-        window.lyric_ids.front() = 259;
+        window.lyric_ids.front() = non_finite_lyric_id;
         rejects<std::runtime_error>([&] { denoise(dir.root / "dit", window, backend.get()); },
                                     "Non-finite lyric encoding did not report an error");
     }
