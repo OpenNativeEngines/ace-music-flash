@@ -1,0 +1,108 @@
+--- a/src/cpp/src/backend.h
++++ b/src/cpp/src/backend.h
+@@ -1,3 +1,5 @@
+ #pragma once
++// Modified by Open Native Engines to propagate runtime errors to the caller.
++#include <stdexcept>
+ // backend.h: shared GGML backend initialization
+ //
+@@ -191,6 +193,5 @@
+     ggml_backend_sched_t sched = ggml_backend_sched_new(backends, bufts, n, max_nodes, false, true);
+     if (!sched) {
+-        fprintf(stderr, "[Load] FATAL: failed to create scheduler\n");
+-        exit(1);
++        throw std::runtime_error("Cannot create the Flash scheduler");
+     }
+     return sched;
+--- a/src/cpp/src/dit.h
++++ b/src/cpp/src/dit.h
+@@ -1,3 +1,5 @@
+ #pragma once
++// Modified by Open Native Engines to propagate runtime errors to the caller.
++#include <stdexcept>
+ // dit.h: the Flash DiT via ggml: music tokens and two text conditions to audio latents
+ //
+@@ -455,6 +457,6 @@
+     m->graph_audio = -1;
+     if (!ggml_backend_sched_alloc_graph(m->sched, graph)) {
+-        fprintf(stderr, "[DiT] FATAL: graph allocation failed for %d text tokens\n", n);
+-        exit(1);
++        ggml_free(ctx);
++        throw std::runtime_error("Cannot allocate the Flash text graph");
+     }
+
+@@ -472,5 +474,9 @@
+     ggml_backend_tensor_set(positions, order.data(), 0, order.size() * sizeof(int32_t));
+     ggml_backend_tensor_set(mask, causal.data(), 0, causal.size() * sizeof(ggml_fp16_t));
+-    ggml_backend_sched_graph_compute(m->sched, graph);
++    if (ggml_backend_sched_graph_compute(m->sched, graph) != GGML_STATUS_SUCCESS) {
++        ggml_backend_sched_reset(m->sched);
++        ggml_free(ctx);
++        throw std::runtime_error("Flash text graph execution failed");
++    }
+     ggml_backend_tensor_get(out, rows.data(), 0, rows.size() * sizeof(float));
+     ggml_backend_sched_reset(m->sched);
+@@ -500,6 +506,5 @@
+     rows = dit_encode_text_once(m, t, table, ids, n, true);
+     if (!std::all_of(rows.begin(), rows.end(), finite)) {
+-        fprintf(stderr, "[DiT] FATAL: non-finite lyric encoding after the FP16 retry (%d tokens)\n", n);
+-        exit(1);
++        throw std::runtime_error("Non-finite Flash lyric encoding after retry");
+     }
+     return rows;
+@@ -511,4 +516,5 @@
+         ggml_backend_sched_reset(m->sched);
+         ggml_free(m->graph_ctx);
++        m->graph_ctx = nullptr;
+     }
+     m->graph_memory.resize(ggml_tensor_overhead() * 4096 + ggml_graph_overhead_custom(8192, false));
+@@ -565,6 +571,6 @@
+     ggml_build_forward_expand(m->graph, m->velocity);
+     if (!ggml_backend_sched_alloc_graph(m->sched, m->graph)) {
+-        fprintf(stderr, "[DiT] FATAL: graph allocation failed for %d tokens\n", total);
+-        exit(1);
++        ggml_free(ctx);
++        throw std::runtime_error("Cannot allocate the Flash DiT graph");
+     }
+     m->graph_ctx    = ctx;
+@@ -620,5 +626,7 @@
+     set(m->in_positions, positions.data());
+     set(m->in_reverse, reverse.data());
+-    ggml_backend_sched_graph_compute(m->sched, m->graph);
++    if (ggml_backend_sched_graph_compute(m->sched, m->graph) != GGML_STATUS_SUCCESS) {
++        throw std::runtime_error("Flash DiT graph execution failed");
++    }
+     ggml_backend_tensor_get(m->velocity, velocity, 0, ggml_nbytes(m->velocity));
+     m->seconds_backbone += std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+--- a/src/cpp/src/audio-decoder.h
++++ b/src/cpp/src/audio-decoder.h
+@@ -1,3 +1,5 @@
+ #pragma once
++// Modified by Open Native Engines to propagate runtime errors to the caller.
++#include <stdexcept>
+ // audio-decoder.h: latent frames to 48 kHz stereo PCM
+ //
+@@ -196,4 +198,5 @@
+         ggml_backend_sched_reset(m->sched);
+         ggml_free(m->graph_ctx);
++        m->graph_ctx = nullptr;
+     }
+     m->graph_memory.resize(ggml_tensor_overhead() * 1024 + ggml_graph_overhead_custom(4096, false));
+@@ -240,6 +243,6 @@
+     ggml_build_forward_expand(m->graph, m->right);
+     if (!ggml_backend_sched_alloc_graph(m->sched, m->graph)) {
+-        fprintf(stderr, "[AudioDecoder] FATAL: graph allocation failed for %d frames\n", frames);
+-        exit(1);
++        ggml_free(ctx);
++        throw std::runtime_error("Cannot allocate the Flash decoder graph");
+     }
+     m->graph_ctx    = ctx;
+@@ -256,5 +259,7 @@
+     auto started = clock::now();
+     ggml_backend_tensor_set(m->input, latent, 0, (size_t) frames * m->latent_channels * sizeof(float));
+-    ggml_backend_sched_graph_compute(m->sched, m->graph);
++    if (ggml_backend_sched_graph_compute(m->sched, m->graph) != GGML_STATUS_SUCCESS) {
++        throw std::runtime_error("Flash decoder graph execution failed");
++    }
+     const int samples = frames * m->samples_per_latent;
+     m->spectrum.resize(ggml_nelements(m->left));

@@ -57,5 +57,5 @@ if(BUILD_TESTING)
             -DREQUIRE_VULKAN=ON -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.cmake")
     endif()
     add_test(NAME describe COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:one-ace-flash>
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/describe.cmake")
+        -DTEST_CPU_ONLY=${ONE_TEST_CPU_ONLY} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/describe.cmake")
 endif()

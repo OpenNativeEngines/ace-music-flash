@@ -19,7 +19,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix out --component one
-$engine = ".\build\one-ace-flash.exe"
+$engine = ".\out\one-ace-flash.exe"
 & $engine describe
 & $engine check --device Vulkan0
 ```
@@ -50,9 +50,10 @@ Two text encoders and the diffusion transformer turn them into latents. The deco
 ## Tests
 
 Windows CI builds the executable with MSVC, checks its runtime dependencies, then runs
-driver-independent tests and a private Mesa lavapipe driver. The latter is only used in CI.
+driver-independent tests and temporarily registers Mesa lavapipe on the hosted runner.
 A second job executes the same reduced models through software Vulkan on Linux.
-Tests create their own tiny safetensors, tokenizers and configuration files. No credentials
+Tests create their own synthetic safetensors, tokenizers and configuration files. They cover
+the ten-second piano request and a full 768-frame replay with known latent values. No credentials
 or model downloads are needed. For local tests without a Vulkan SDK, configure with
 `-DONE_TEST_CPU_ONLY=ON`. That build disables device inference in the CLI.
 

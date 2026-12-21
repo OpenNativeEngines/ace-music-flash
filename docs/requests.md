@@ -2,6 +2,7 @@
 
 All requests use UTF-8 JSON. Send a local file with `--request`. The process writes one JSON
 report to stdout and diagnostic messages to stderr. Use a new path for each output.
+Unknown fields and duplicate keys are errors. CRLF and CR are normalized to LF.
 The flag `--draft` opts into an experimental API. It does not accept a model license.
 
 ## Local files
@@ -30,7 +31,7 @@ a generated score. It uses the two separate tokenizer files. Overlong requests f
 | --- | --- | --- |
 | `mode` | `text` or `replay` | `text` |
 | `caption` | Music description | Required in text mode |
-| `lyrics` | Lyrics with LF line breaks | Instrumental |
+| `lyrics` | Song lyrics, with optional line breaks | Instrumental |
 | `language` | Lowercase two-letter language code, required with lyrics | `zxx` for instrumental |
 | `duration_seconds` | 0.04 to 30.72, in steps of 0.04 | 30 |
 | `bpm` | Integer from 1 to 300 | 120 |
@@ -41,6 +42,12 @@ Caption and lyrics together must fit 4,000 UTF-8 bytes. The two encoded conditio
 limited to 512 and 2,048 tokens respectively. The model samples only music IDs for the
 requested window. It uses temperature 1, top-k 100, top-p 0.95 and a repetition penalty
 of 1.2 over the last 50 tokens. The language model uses the request seed plus one.
+
+The looped language model visits the shared eight layers twice by default. ONE creates
+the initial state with the Flash Threefry noise function, seed 42, divided by the square
+root of the hidden width. The upstream Python converter uses a NumPy fallback for this
+checkpoint. The initial states can differ. Matrix weights use FP16, several small tensors
+use FP32. An equal seed alone cannot establish parity with another implementation.
 
 ## Replay
 
@@ -69,10 +76,9 @@ floating-point samples. Optional `--latents` writes raw little-endian float32 ro
 
 `audio_graphs` describes the final DiT backbone graph and decoder chunk. Each entry
 reports allocated weight and compute buffer sizes in bytes, counts of Vulkan and CPU
-nodes, and CPU operations grouped by type. These are graph assignments, excluding views
-and reshapes. They exclude language model execution, text encoding and the host inverse STFT.
-Buffer sizes are not peak VRAM measurements. Windows also reports the process peak working
-set in bytes when available.
+nodes, and CPU operations grouped by type. Counts exclude views, reshapes, language model
+execution, text encoding and the host inverse STFT. Measure peak VRAM separately with
+a GPU profiler. Windows also reports the peak process working set in bytes when available.
 
 | Exit code | Error code | Action |
 | --- | --- | --- |

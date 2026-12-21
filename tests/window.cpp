@@ -8,6 +8,15 @@
 using namespace one::flash;
 using namespace test;
 
+/// Six refiner contributions of 1/8 give [±1, 0.75]. Its normalized first component is ±0.8.
+void verify_latents(const std::vector<float> &latent) {
+    require(latent.size() == 768 * 128, "Expected one complete latent window");
+    for (std::size_t i = 0; i < latent.size(); ++i) {
+        const auto delta = i % 128 ? 0.0f : (i / 128 % 2 ? 0.8f : -0.8f);
+        require(std::abs(latent[i] - (0.125f + delta)) < 0.002f, "Unexpected flow result at " + std::to_string(i));
+    }
+}
+
 int main(int argc, char **) try {
     Directory dir("window");
     make_dit(dir.root / "dit");
@@ -26,12 +35,7 @@ int main(int argc, char **) try {
     for (int i = 0; i < 768; ++i) window.music_tokens.push_back(i % 2);
     GraphStats dit, decoder;
     const auto latent = denoise(dir.root / "dit", window, backend.get(), &dit);
-    require(latent.size() == 768 * 128, "Expected one complete latent window");
-    // Six refiner contributions of 1/8 give [±1, 0.75]. Its normalized first component is ±0.8.
-    for (std::size_t i = 0; i < latent.size(); ++i) {
-        const auto delta = i % 128 ? 0.0f : (i / 128 % 2 ? 0.8f : -0.8f);
-        require(std::abs(latent[i] - (0.125f + delta)) < 0.002f, "Unexpected flow result at " + std::to_string(i));
-    }
+    verify_latents(latent);
     const auto pcm = decode(dir.root / "decoder", latent, backend.get(), &decoder);
     if (vulkan) {
         require(dit.vulkan_nodes > 0 && decoder.vulkan_nodes > 0, "No Vulkan work in one or more graphs");
@@ -40,6 +44,12 @@ int main(int argc, char **) try {
     }
     window.music_tokens[1] = 32768;
     rejects<std::invalid_argument>([&] { denoise(dir.root / "dit", window, backend.get()); }, "Invalid code reached ggml");
+    if (!vulkan) {
+        window.music_tokens[1] = 1;
+        window.lyric_ids.front() = 259;
+        rejects<std::runtime_error>([&] { denoise(dir.root / "dit", window, backend.get()); },
+                                    "Non-finite lyric encoding did not report an error");
+    }
     require(pcm.size() == 768 * 1920 * 2, "Incorrect window duration");
     double energy = 0;
     for (std::size_t i = 0; i < pcm.size(); i += 2) {

@@ -1,16 +1,28 @@
 #include "output.hpp"
+#include "contract.hpp"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdio>
 #include <memory>
-#include <string_view>
 
 namespace one::flash {
 namespace {
 
 static_assert(std::endian::native == std::endian::little && sizeof(float) == 4);
+
+std::filesystem::path destination(const std::filesystem::path &path) {
+    std::error_code error;
+    const auto full = std::filesystem::absolute(path, error);
+    if (error || !full.has_filename() || !std::filesystem::is_directory(full.parent_path(), error)) {
+        throw OutputError("Choose a filename in an existing directory");
+    }
+    if (std::filesystem::exists(full, error) || error) {
+        throw OutputError("Choose a fresh output path");
+    }
+    return full.lexically_normal();
+}
 
 class NewFile {
 public:
@@ -56,7 +68,7 @@ private:
 };
 
 void wave_header(NewFile &file, std::uint32_t frames) {
-    constexpr std::uint32_t rate = 48000;
+    constexpr std::uint32_t rate = contract::sample_rate;
     constexpr std::uint16_t stride = 2 * sizeof(float);
     const auto bytes = frames * stride;
     file.write("RIFF", 4);
@@ -78,6 +90,13 @@ void wave_header(NewFile &file, std::uint32_t frames) {
 }
 
 } // namespace
+
+void check_outputs(const std::filesystem::path &wav, const std::filesystem::path &rows) {
+    const auto audio = destination(wav);
+    if (!rows.empty() && audio == destination(rows)) {
+        throw OutputError("Choose separate paths for audio and latents");
+    }
+}
 
 void write_output(const std::filesystem::path &wav, const std::filesystem::path &rows,
                   std::span<const float> pcm, std::span<const float> latent) {

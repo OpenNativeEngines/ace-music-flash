@@ -3,6 +3,7 @@
 *.safetensors
 *.gguf
 *.wav
+*.f32le
 *.npy
 *.exe
 *.dll

@@ -29,6 +29,7 @@ nlohmann::json graph_info(const GraphStats &stats) {
 std::string generate_audio(const Generation &generation) {
     const auto start = Clock::now();
     auto request = read_request(generation.request);
+    check_outputs(generation.output, generation.latents);
     verify_model(generation.model, request.replay);
     const auto backend = open_device(generation.device);
     const auto ready = Clock::now();
@@ -66,7 +67,7 @@ nlohmann::json render(const Generation &generation, Request &request, ggml_backe
         {"mode", request.replay ? "replay" : "text"},
         {"audio_graphs", {{"dit", graph_info(dit)}, {"decoder", graph_info(decoder)}}},
         {"music_tokens", request.window.music_tokens.size()}, {"sample_frames", pcm.size() / 2},
-        {"sample_rate_hz", 48000}, {"channels", 2}, {"seconds", duration},
+        {"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"seconds", duration},
         {"attribution", "ACE Music https://acemusic.ai"}
     };
 }

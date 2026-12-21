@@ -1,4 +1,5 @@
 #include "music.hpp"
+#include "contract.hpp"
 #include "vocabulary.hpp"
 #include <algorithm>
 #include <array>
@@ -11,7 +12,7 @@
 namespace one::flash {
 namespace {
 
-constexpr int codebook = 32768;
+constexpr int codebook = contract::music_codes;
 constexpr int batch_size = 512;
 
 int first_token(llama_model *model) {

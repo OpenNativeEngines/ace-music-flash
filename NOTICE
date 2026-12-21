@@ -11,6 +11,8 @@ ONE provides its own native CLI, device checks and integration tests.
 Its C++ weight loaders adapt the ACE Music Python conversion recipes
 to stream the original safetensors directly into ggml device buffers.
 The build applies the ACE Music changes to llama.cpp at configure time.
+Open Native Engines also modifies the ACE Music graph headers to report
+allocation, computation and lyric encoding failures to callers.
 Third-party license texts for llama.cpp, acestep.cpp and nlohmann/json
 are included under licenses/. The SHA-256 and SHA-1 implementations
 distributed with llama.cpp are public domain (Igor Pavlov and Steve Reid).

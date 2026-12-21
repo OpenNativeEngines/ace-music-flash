@@ -9,10 +9,12 @@
 using namespace one::flash;
 using namespace test;
 
-int main(int argc, char **) try {
+int main(int argc, char **argv) try {
     Directory dir("language");
+    const bool example = argc > 1 && std::string_view(argv[1]) == "--example";
+    const bool vulkan = argc > 1 && std::string_view(argv[1]) == "--vulkan";
     make_lm(dir.root / "lm");
-    const auto device = ggml_backend_dev_by_name(argc > 1 ? "Vulkan0" : "CPU");
+    const auto device = ggml_backend_dev_by_name(vulkan ? "Vulkan0" : "CPU");
     require(device != nullptr, "Requested LM device unavailable");
     auto model = load_language_model(dir.root / "lm", device);
     const auto *vocab = llama_model_get_vocab(model.get());
@@ -24,22 +26,25 @@ int main(int argc, char **) try {
 
     make_dit(dir.root / "dit");
     make_decoder(dir.root / "decoder");
-    const auto path = dir.root / "song.json";
-    std::ofstream(path) << R"({"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1})";
+    const auto path = example ? fs::path("piano.json") : dir.root / "song.json";
+    if (!example) std::ofstream(path) << R"({"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1})";
     auto request = read_request(path);
     ggml_backend_ptr backend(ggml_backend_dev_init(device, nullptr));
     require(bool(backend), "Cannot initialize synthesis device");
     const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device)};
     const auto report = render(job, request, backend.get());
-    require(report.at("sample_frames") == 3840, "Incorrect synthesis length");
+    const int frames = example ? 480000 : 3840;
+    const int tokens = example ? 250 : 2;
+    require(report.at("sample_frames") == frames, "Incorrect synthesis length");
+    require(report.at("music_tokens") == tokens, "Incorrect token count");
     for (const auto *stage : {"dit", "decoder"}) {
         const auto &graph = report.at("audio_graphs").at(stage);
         require(graph.at("weight_bytes") > 0 && graph.at("compute_bytes") > 0, "Missing model allocation sizes");
-        require(graph.at(argc > 1 ? "vulkan_nodes" : "cpu_nodes") > 0, "Selected device did not execute graph operations");
+        require(graph.at(vulkan ? "vulkan_nodes" : "cpu_nodes") > 0, "Selected device did not execute graph operations");
     }
-    require(fs::file_size(job.output) == 58 + 3840 * 8, "Unexpected song size");
-    require(fs::file_size(job.latents) == 2 * 128 * 4, "Unexpected latent size");
-    require(request.window.music_tokens == music, "Text-to-music path changed tokens");
+    require(fs::file_size(job.output) == 58 + frames * 8, "Unexpected song size");
+    require(fs::file_size(job.latents) == tokens * 128 * 4, "Unexpected latent size");
+    if (!example) require(request.window.music_tokens == music, "Text-to-music path changed tokens");
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

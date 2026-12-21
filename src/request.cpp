@@ -31,12 +31,12 @@ std::vector<std::int32_t> ids(const json &input, const char *name, std::size_t l
 }
 
 void replay_window(Window &window, const json &input) {
-    window.music_tokens = ids(input, "music_tokens", 768, 32767);
-    window.prompt_ids = ids(input, "prompt_ids", 512, 248319);
-    window.lyric_ids = ids(input, "lyric_ids", 2048, 248319);
+    window.music_tokens = ids(input, "music_tokens", contract::max_frames, contract::music_codes - 1);
+    window.prompt_ids = ids(input, "prompt_ids", contract::max_prompt, contract::text_codes - 1);
+    window.lyric_ids = ids(input, "lyric_ids", contract::max_lyrics, contract::text_codes - 1);
     if (!input.contains("noise")) return;
     const auto &noise = input.at("noise");
-    if (!noise.is_array() || noise.size() != 128 * window.music_tokens.size()) {
+    if (!noise.is_array() || noise.size() != contract::latent_width * window.music_tokens.size()) {
         throw RequestError("noise needs 128 floats per music token");
     }
     for (const auto &value : noise) {
@@ -48,8 +48,13 @@ void replay_window(Window &window, const json &input) {
 }
 
 std::string text(const json &input, const char *name, const std::string &fallback = {}) {
-    const auto value = input.value(name, fallback);
-    if (value.find_first_of("\r\0", 0, 2) != std::string::npos || value.find("<|") != std::string::npos ||
+    const auto raw = input.value(name, fallback);
+    std::string value;
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == '\r' && i + 1 < raw.size() && raw[i + 1] == '\n') continue;
+        value += raw[i] == '\r' ? '\n' : raw[i];
+    }
+    if (value.find('\0') != std::string::npos || value.find("<|") != std::string::npos ||
         value.find("<think>") != std::string::npos || value.find("</think>") != std::string::npos) {
         throw RequestError(std::string("Invalid control marker in ") + name);
     }
@@ -61,9 +66,9 @@ Song read_song(const json &input) {
     song.caption = text(input, "caption");
     song.lyrics = text(input, "lyrics");
     song.language = text(input, "language", song.lyrics.empty() ? "zxx" : "");
-    song.keyscale = text(input, "keyscale", "C major");
+    song.keyscale = text(input, "keyscale", song.keyscale);
     if (song.caption.find_first_not_of(" \t\n") == std::string::npos ||
-        song.caption.size() + song.lyrics.size() > 4000) {
+        song.caption.size() + song.lyrics.size() > contract::max_text_bytes) {
         throw RequestError("Supply a caption and keep caption plus lyrics within 4000 UTF-8 bytes");
     }
     if (song.keyscale.empty() || song.keyscale.size() > 32 || song.keyscale.find('\n') != std::string::npos) {
@@ -75,10 +80,11 @@ Song read_song(const json &input) {
     } else if (song.language.size() != 2 || song.language.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string::npos) {
         throw RequestError("Supply a lowercase two-letter language code with lyrics");
     }
-    song.bpm = static_cast<int>(integer(input.value("bpm", json(120)), "bpm", 1, 300));
-    song.timesignature = static_cast<int>(integer(input.value("timesignature", json(4)), "timesignature", 1, 16));
-    const double frames = input.value("duration_seconds", 30.0) * 25;
-    if (!std::isfinite(frames) || frames < 1 || frames > 768 || std::abs(frames - std::round(frames)) > 1e-8) {
+    song.bpm = static_cast<int>(integer(input.value("bpm", json(song.bpm)), "bpm", 1, 300));
+    song.timesignature = static_cast<int>(integer(input.value("timesignature", json(song.timesignature)), "timesignature", 1, 16));
+    const double frames = input.value("duration_seconds", double(song.frames) / contract::frames_per_second)
+                          * contract::frames_per_second;
+    if (!std::isfinite(frames) || frames < 1 || frames > contract::max_frames || std::abs(frames - std::round(frames)) > 1e-8) {
         throw RequestError("duration_seconds must be 0.04 to 30.72 in steps of 0.04");
     }
     song.frames = static_cast<int>(std::round(frames));
@@ -100,7 +106,7 @@ Request parse_request(const json &input) try {
         if (!fields.contains(name)) throw RequestError("Unknown request field: " + name);
     }
     auto &window = request.window;
-    if (input.contains("steps")) window.steps = static_cast<int>(integer(input.at("steps"), "steps", 1, 64));
+    if (input.contains("steps")) window.steps = static_cast<int>(integer(input.at("steps"), "steps", 1, contract::max_steps));
     if (input.contains("seed")) window.seed = integer(input.at("seed"), "seed", 0, std::numeric_limits<std::uint32_t>::max());
     window.sampler = input.value("sampler", window.sampler);
     if (window.sampler != "midpoint" && window.sampler != "euler" && window.sampler != "ab3") {
@@ -119,8 +125,12 @@ Request read_request(const std::filesystem::path &path) try {
         throw RequestError("Expected a local JSON file up to 4 MiB");
     }
     std::ifstream file(path, std::ios::binary);
-    return parse_request(json::parse(file, [](int depth, auto, auto &) {
+    std::set<std::string> keys;
+    return parse_request(json::parse(file, [&](int depth, auto event, json &value) {
         if (depth > 4) throw RequestError("Unexpected JSON nesting");
+        if (event == json::parse_event_t::key && !keys.insert(value.get<std::string>()).second) {
+            throw RequestError("Duplicate request field: " + value.get<std::string>());
+        }
         return true;
     }));
 } catch (const json::exception &error) {

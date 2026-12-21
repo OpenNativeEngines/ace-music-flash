@@ -4,7 +4,9 @@ find_package(Git REQUIRED)
 # ACE Music 0.3.3 provides the audio graphs and its matching looped Qwen patch.
 FetchContent_Declare(ace
     URL https://codeload.github.com/ACE-Music/ACE-Music-V1-Flash/tar.gz/140c0cda374d6a6ee5a8cd4b4236b0d2875268b6
-    URL_HASH SHA256=7565dfc710caa6075b68d80f0809b786ee863df7bacb1ffac03669f10d248f70)
+    URL_HASH SHA256=7565dfc710caa6075b68d80f0809b786ee863df7bacb1ffac03669f10d248f70
+    PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=<SOURCE_DIR>/..
+        "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/ace-errors.patch")
 FetchContent_MakeAvailable(ace)
 
 set(BUILD_SHARED_LIBS OFF)

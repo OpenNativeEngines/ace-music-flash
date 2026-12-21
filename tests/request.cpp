@@ -36,6 +36,12 @@ int main() try {
     const auto text = parse_request(song);
     require(!text.replay && text.song.frames == 768, "Wrong song length");
     require(text.song.language == "zxx", "Instrumental music must have no sung language");
+    const auto vocals = parse_request({{"caption", "A duet"}, {"lyrics", "One\r\nTwo\rThree"}, {"language", "en"}});
+    require(vocals.song.lyrics == "One\nTwo\nThree", "Windows line endings changed the plan");
+    Directory dir("request");
+    const auto path = dir.root / "request.json";
+    std::ofstream(path) << R"({"caption":"first","caption":"second"})";
+    rejects<RequestError>([&] { read_request(path); }, "Duplicate request field accepted");
     for (const json &invalid : std::vector<json>{
         {{"caption", ""}}, {{"caption", "a"}, {"duration_seconds", 31}},
         {{"caption", "a"}, {"duration_seconds", 0.05}}, {{"caption", "a"}, {"music_tokens", {1}}},

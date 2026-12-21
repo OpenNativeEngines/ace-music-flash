@@ -1,6 +1,7 @@
 #pragma once
 
 #include "inference.hpp"
+#include "contract.hpp"
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
@@ -15,10 +16,10 @@ struct Song {
     std::string caption;
     std::string lyrics;
     std::string language;
-    std::string keyscale;
-    int bpm;
-    int timesignature;
-    int frames;
+    std::string keyscale = "C major";
+    int bpm = 120;
+    int timesignature = 4;
+    int frames = 30 * contract::frames_per_second;
 };
 
 struct Request {

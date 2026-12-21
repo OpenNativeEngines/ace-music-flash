@@ -1,4 +1,5 @@
 #include "fixture.hpp"
+#include <limits>
 
 namespace test {
 namespace {
@@ -42,7 +43,11 @@ json tower(Fixture &f, const std::string &base, bool audio) {
         }
     }
     f.add(base + (audio ? ".final_norm.weight" : ".norm.weight"), {width});
-    if (!audio) f.add(base + ".embed_tokens.weight", {260, width});
+    if (!audio) {
+        Fixture::Values embeddings(260 * width);
+        if (base == "lyrics_encoder") embeddings[259 * width] = std::numeric_limits<float>::quiet_NaN();
+        f.add(base + ".embed_tokens.weight", {260, width}, embeddings);
+    }
     return {{"num_hidden_layers", count}, {"hidden_size", width}, {"num_attention_heads", 1},
             {"num_key_value_heads", 1}, {"head_dim", width}, {"linear_num_value_heads", 1},
             {"linear_key_head_dim", width}, {"linear_conv_kernel_dim", 4}, {"rms_norm_eps", 1e-6},

@@ -1,28 +1,43 @@
 #include <one/flash.hpp>
 #include "model.hpp"
+#include "request.hpp"
 #include <nlohmann/json.hpp>
 
 namespace one::flash {
 
 std::string describe() {
     using json = nlohmann::json;
+#ifdef ONE_TEST_CPU_ONLY
+    constexpr bool vulkan_compiled = false;
+#else
+    constexpr bool vulkan_compiled = true;
+#endif
+    const Window window;
+    const Song song;
     const json audio = {
-        {"status", "draft"}, {"opt_in", true},
+        {"status", "draft"}, {"opt_in", true}, {"opt_in_flag", "--draft"},
+        {"required_options", {"--model", "--request", "--output"}},
+        {"optional_options", {"--device", "--latents"}},
         {"modes", {
             {"text", {{"required", {"caption"}}, {"optional", {"lyrics", "language", "bpm",
-                "keyscale", "timesignature", "duration_seconds"}}}},
+                "keyscale", "timesignature", "duration_seconds"}}, {"required_with_lyrics", {"language"}}}},
             {"replay", {{"required", {"music_tokens", "prompt_ids", "lyric_ids"}}, {"optional", {"noise"}}}}
         }},
-        {"defaults", {{"mode", "text"}, {"seed", 0}, {"steps", 16}, {"sampler", "midpoint"},
-            {"duration_seconds", 30}, {"bpm", 120}, {"keyscale", "C major"}, {"timesignature", 4}}},
+        {"defaults", {{"mode", "text"}, {"seed", window.seed}, {"steps", window.steps}, {"sampler", window.sampler},
+            {"duration_seconds", song.frames / contract::frames_per_second}, {"bpm", song.bpm},
+            {"keyscale", song.keyscale}, {"timesignature", song.timesignature}}},
         {"samplers", {"midpoint", "euler", "ab3"}},
-        {"limits", {{"frames_per_second", 25}, {"max_frames", 768}, {"max_prompt_ids", 512},
-            {"max_lyric_ids", 2048}, {"music_vocabulary_size", 32768}, {"noise_values_per_frame", 128}}},
-        {"output", {{"sample_rate_hz", 48000}, {"channels", 2}, {"format", "wav"}, {"encoding", "f32le"}}}
+        {"limits", {{"frames_per_second", contract::frames_per_second}, {"max_frames", contract::max_frames},
+            {"max_prompt_ids", contract::max_prompt}, {"max_lyric_ids", contract::max_lyrics},
+            {"music_vocabulary_size", contract::music_codes}, {"text_vocabulary_size", contract::text_codes},
+            {"noise_values_per_frame", contract::latent_width}, {"max_steps", contract::max_steps},
+            {"max_text_bytes", contract::max_text_bytes}}},
+        {"output", {{"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"format", "wav"}, {"encoding", "f32le"}}}
     };
     return json{
         {"engine", "ace-music-flash"},
         {"backend", "vulkan"},
+        {"vulkan_compiled", vulkan_compiled},
         {"model", {{"id", "ACE-Music/ACE-Music-V1-Flash"}, {"revision", revision}}},
         {"target", "windows-x64"},
         {"hardware_validation", {{"radeon", "pending"}, {"geforce", "pending"}}},

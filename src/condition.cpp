@@ -2,7 +2,6 @@
 #include "language.hpp"
 #include "music.hpp"
 #include "vocabulary.hpp"
-#include <cmath>
 
 namespace one::flash {
 namespace {
@@ -10,8 +9,10 @@ namespace {
 const std::string instruction = "# Instruction\nGenerate audio semantic tokens based on the given conditions:";
 
 std::string duration(const Song &song) {
-    if (song.frames % 25 == 0) return std::to_string(song.frames / 25);
-    return nlohmann::json(song.frames / 25.0).dump();
+    if (song.frames % contract::frames_per_second == 0) {
+        return std::to_string(song.frames / contract::frames_per_second);
+    }
+    return nlohmann::json(static_cast<double>(song.frames) / contract::frames_per_second).dump();
 }
 
 /// Supply a fixed plan in Flash's training field order. Quoted JSON strings are valid YAML scalars.
@@ -33,11 +34,12 @@ void text_encoders(Window &window, const Song &song, const std::filesystem::path
                          "\n\n# Metas\n- bpm: " + std::to_string(song.bpm) +
                          "\n- timesignature: " + std::to_string(song.timesignature) +
                          "\n- keyscale: " + song.keyscale +
-                         "\n- duration: " + std::to_string((song.frames + 24) / 25) + " seconds\n<|endoftext|>\n";
+                         "\n- duration: " + std::to_string((song.frames + contract::frames_per_second - 1) /
+                                                           contract::frames_per_second) + " seconds\n<|endoftext|>\n";
     const auto lyrics = "# Languages\n" + song.language + "\n\n# Lyric\n" + song.lyrics + "<|endoftext|>\n";
     window.prompt_ids = tokenize(tokenizer.get(), caption);
     window.lyric_ids = tokenize(tokenizer.get(), lyrics);
-    if (window.prompt_ids.size() > 512 || window.lyric_ids.size() > 2048) {
+    if (window.prompt_ids.size() > contract::max_prompt || window.lyric_ids.size() > contract::max_lyrics) {
         throw RequestError("Shorten the caption or lyrics to fit the Flash text encoders");
     }
 }
