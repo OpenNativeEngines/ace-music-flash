@@ -8,8 +8,8 @@
 namespace one::flash {
 namespace {
 
-/// Accept only scales that FP16 keeps exactly. Groups without weights have a scale near the smallest float.
-/// They become zero, and so does their minimum.
+/// Accept only positive scales that FP16 keeps exactly. Groups without weights have a scale near the smallest
+/// float. Below 1e-30, the scale and the minimum become zero.
 ggml_fp16_t exact_scale(float value) {
     const auto result = ggml_fp32_to_fp16(value);
     const bool empty = value > 0 && value < 1e-30f;
@@ -34,6 +34,9 @@ unsigned nibble(const std::uint8_t *bytes, std::size_t index) {
 
 template<class Block>
 void store(ggml_tensor *tensor, const std::vector<Block> &blocks) {
+    if (!ggml_is_contiguous(tensor) || blocks.size() * sizeof(Block) != ggml_nbytes(tensor)) {
+        throw std::runtime_error(std::string("Mismatched storage for quantized weight ") + ggml_get_name(tensor));
+    }
     ggml_backend_tensor_set(tensor, blocks.data(), 0, ggml_nbytes(tensor));
 }
 

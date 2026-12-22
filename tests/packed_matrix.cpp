@@ -109,6 +109,7 @@ void check_errors(int bits, ggml_backend_t backend) {
         return [value](Fixture &f) { f.replace("w_scale", "F32", {rows, groups}, Values(rows * groups, value)); };
     };
     accepted(scale(0x1p-24f));
+    accepted(scale(std::nextafter(1e-30f, 0.0f)));
     const std::pair<const char *, Change> changes[] = {
         {"shape", [](Fixture &f) { f.replace("w_shape", "I64", {2}, std::vector<std::int64_t>{rows, columns - 1}); }},
         {"negative shape", [](Fixture &f) { f.replace("w_shape", "I64", {2}, std::vector<std::int64_t>{rows, -columns}); }},
@@ -119,6 +120,7 @@ void check_errors(int bits, ggml_backend_t backend) {
         {"scale type", [](Fixture &f) { f.replace("w_scale", "I32", {rows, groups}, std::vector<std::int32_t>(rows * groups)); }},
         {"scale above FP16", scale(65536)},
         {"scale below FP16", scale(0x1p-26f)},
+        {"scale at the limit for empty groups", scale(1e-30f)},
         {"scale between FP16 values", scale(1.0001f)},
         {"negative scale", scale(-0.5f)},
         {"negative empty scale", scale(-0x1p-130f)},

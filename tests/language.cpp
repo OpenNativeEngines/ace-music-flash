@@ -53,12 +53,14 @@ int main(int argc, char **argv) try {
     const auto path = example ? fs::path("piano.json") : dir.root / "song.json";
     if (!example) std::ofstream(path) << R"({"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1})";
     auto request = read_request(path);
-    const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device)};
+    const auto variant = example ? LanguageModel::bf16 : LanguageModel::int4;
+    if (!example) make_lm(dir.root / folder(variant), 4);
+    const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device), variant};
     const auto report = render(job, request, backend.get());
     const int frames = example ? 480000 : 3840;
     const int tokens = example ? 250 : 2;
     require(report.at("sample_frames") == frames, "Incorrect synthesis length");
-    require(report.at("language_model") == "lm", "Report names another language model");
+    require(report.at("language_model") == (example ? "lm" : "lm-int4"), "Report names another language model");
     require(report.at("music_tokens") == tokens, "Incorrect token count");
     for (const auto *stage : {"dit", "decoder"}) {
         const auto &graph = report.at("audio_graphs").at(stage);

@@ -33,7 +33,8 @@ does not use the language model and ignores the option.
 
 The quantized matrices stay quantized in device memory, as `Q8_0` or `Q4_1` blocks. Their integers
 are not changed. ggml stores the group scales and minimums in FP16. All scales of the released files
-fit exactly, apart from 896 groups whose weights are below 1e-37 and become zero. In `lm-int4`,
+fit exactly, apart from 896 groups whose weights are below 1e-37. A group whose scale is below 1e-30
+becomes zero. Any other scale that FP16 cannot store exactly is an error. In `lm-int4`,
 2% of the minimums are rounded, by less than 0.007 quantization steps. The embedding, the loop projection
 and all vectors are the same in every folder. The audio models exist only in full size.
 
