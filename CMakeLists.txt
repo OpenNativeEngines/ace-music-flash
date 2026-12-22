@@ -9,6 +9,8 @@ endif()
 if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
+    # ggml throws through its C interface. CMake's default /EHsc assumes that C functions never throw.
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/EHc->)
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 endif()
 
