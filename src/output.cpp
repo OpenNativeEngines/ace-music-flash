@@ -5,12 +5,38 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
-#include <memory>
+#include <fstream>
+#include <random>
 
 namespace one::flash {
 namespace {
 
 static_assert(std::endian::native == std::endian::little && sizeof(float) == 4);
+
+std::filesystem::path destination(const std::filesystem::path &path) {
+    std::error_code error;
+    const auto full = std::filesystem::absolute(path, error);
+    if (error || !full.has_filename() || !std::filesystem::is_directory(full.parent_path(), error)) {
+        throw OutputError("Choose a filename in an existing directory");
+    }
+    if (std::filesystem::exists(full, error) || error) {
+        throw OutputError("Choose a fresh output path");
+    }
+    return full.lexically_normal();
+}
+
+/// Rehearse the export in a temporary folder. The file system itself decides whether it may be
+/// written and whether the name of the second output means the same file.
+void rehearse(const std::filesystem::path &target, const std::filesystem::path &sibling = {}) {
+    const auto folder = target.parent_path() / (".one-" + std::to_string(std::random_device{}()));
+    std::error_code error;
+    if (!std::filesystem::create_directory(folder, error)) throw OutputError("Choose a writable directory");
+    const bool created = std::ofstream(folder / target.filename()).good();
+    const bool shared = !sibling.empty() && std::filesystem::exists(folder / sibling, error);
+    std::filesystem::remove_all(folder, error);
+    if (!created || error) throw OutputError("Choose a valid filename in a writable directory");
+    if (shared) throw OutputError("Choose separate paths for audio and latents");
+}
 
 class NewFile {
 public:
@@ -55,20 +81,6 @@ private:
     bool complete = false;
 };
 
-/// Resolve a fresh path. The probe reports a read-only folder now and removes its empty file again.
-std::filesystem::path destination(const std::filesystem::path &path) {
-    std::error_code error;
-    const auto full = std::filesystem::absolute(path, error);
-    if (error || !full.has_filename() || !std::filesystem::is_directory(full.parent_path(), error)) {
-        throw OutputError("Choose a filename in an existing directory");
-    }
-    if (std::filesystem::exists(full, error) || error) {
-        throw OutputError("Choose a fresh output path");
-    }
-    NewFile probe(full);
-    return full.lexically_normal();
-}
-
 void wave_header(NewFile &file, std::uint32_t frames) {
     constexpr std::uint32_t rate = contract::sample_rate;
     constexpr std::uint16_t stride = 2 * sizeof(float);
@@ -95,9 +107,12 @@ void wave_header(NewFile &file, std::uint32_t frames) {
 
 void check_outputs(const std::filesystem::path &wav, const std::filesystem::path &rows) {
     const auto audio = destination(wav);
-    if (!rows.empty() && audio == destination(rows)) {
-        throw OutputError("Choose separate paths for audio and latents");
-    }
+    if (rows.empty()) return rehearse(audio);
+    const auto latents = destination(rows);
+    std::error_code error;
+    const bool neighbours = std::filesystem::equivalent(audio.parent_path(), latents.parent_path(), error);
+    rehearse(audio, neighbours ? latents.filename() : std::filesystem::path{});
+    rehearse(latents);
 }
 
 void write_output(const std::filesystem::path &wav, const std::filesystem::path &rows,
