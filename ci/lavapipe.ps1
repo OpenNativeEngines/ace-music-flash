@@ -17,6 +17,8 @@ $manifest = (Get-Item "$driver\lvp_icd.x86_64.json").FullName
 Get-Item "$driver\vulkan_lvp.dll"
 $env:VK_DRIVER_FILES = $manifest
 $env:GGML_VK_VISIBLE_DEVICES = '0'
+# This driver returns wrong values at the edges of cooperative matrix products in some runs.
+$env:GGML_VK_DISABLE_COOPMAT = '1'
 
 # Elevated Windows processes ignore VK_DRIVER_FILES. Register only our checked, temporary manifest.
 $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
