@@ -17,14 +17,17 @@ public:
 /// Run a known matrix product on the requested adapter and return its driver description.
 std::string check_device(const std::string &name);
 
+/// Official variants of the same language model.
+enum class LanguageModel { bf16, int8, int4 };
+
 struct Generation {
     std::filesystem::path model;
     std::filesystem::path request;
     std::filesystem::path output;
     std::filesystem::path latents;
     std::string device = "Vulkan0";
-    /// Folder of the language model: lm, lm-int8 or lm-int4. Replay mode does not use it.
-    std::string language_model = "lm";
+    /// Replay mode does not use the language model.
+    LanguageModel language_model = LanguageModel::bf16;
 };
 
 /// Run a single draft request and return a JSON report. Model files must be local.

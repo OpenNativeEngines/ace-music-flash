@@ -22,21 +22,24 @@ const ModelFile audio[] = {
 const ModelFile text_tokenizer{
     "dit/tokenizer/tokenizer.json", 12807982, "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"};
 
-// Each language model folder has its own identical copy.
+// Every language model folder has identical copies of these files.
 const ModelFile language_copies[] = {
     {"loop/config.json", 105, "d10d3adcb9294f326674211774561e873c45e861"},
     {"tokenizer.json", 26084173, "180dc437638af067d84fa6fc44cc14a0073785b6451684dd2a0c25115b4814e9"},
     {"loop/weights.safetensors", 8397032, "c89242cc2f040dc5c845f7c200cc2eb699a5158362968727b1d09ee0beb42c75"}
 };
 
-const ModelFile language[] = {
-    {"lm/config.json", 2671, "4c53a47c4a3270b951241d7ad3791b70264e06bd"},
-    {"lm/model.safetensors", 3896914424, "f0349b60748138c2fb4cfade8c14ef9bfb6cb42336664b50470fef64fd213f88"},
-    {"lm-int8/config.json", 3736, "bbeff79c65b7f657c1469549a05287a77319b4c1"},
-    {"lm-int8/model.safetensors", 2610043320, "134bdb975ccb47ed6bef75d2933a0d51510392d006e2f690111715b5e314763b"},
-    {"lm-int4/config.json", 3745, "a705aff5cb5aa8efedd2f65cad2a14c9f75391fc"},
-    {"lm-int4/model.safetensors", 1945159008, "042be39c216bf4915600b479dbe13a8541974a2c7d1b20ca90a88280400a145b"}
-};
+// In the order of LanguageModel.
+const std::array<ModelFile, 2> language[] = {{{
+    {"config.json", 2671, "4c53a47c4a3270b951241d7ad3791b70264e06bd"},
+    {"model.safetensors", 3896914424, "f0349b60748138c2fb4cfade8c14ef9bfb6cb42336664b50470fef64fd213f88"}
+}}, {{
+    {"config.json", 3736, "bbeff79c65b7f657c1469549a05287a77319b4c1"},
+    {"model.safetensors", 2610043320, "134bdb975ccb47ed6bef75d2933a0d51510392d006e2f690111715b5e314763b"}
+}}, {{
+    {"config.json", 3745, "a705aff5cb5aa8efedd2f65cad2a14c9f75391fc"},
+    {"model.safetensors", 1945159008, "042be39c216bf4915600b479dbe13a8541974a2c7d1b20ca90a88280400a145b"}
+}}};
 
 std::string hex(const auto &digest) {
     constexpr char digits[] = "0123456789abcdef";
@@ -90,14 +93,14 @@ void verify_file(const std::filesystem::path &root, const ModelFile &file) {
     }
 }
 
-void verify_model(const std::filesystem::path &root, bool replay, const std::string &language_model) {
+void verify_model(const std::filesystem::path &root, bool replay, LanguageModel language_model) {
     if (!replay) {
-        const auto folder = language_model + "/";
-        for (const auto &file : language_copies) verify_file(root, {folder + file.path, file.size, file.digest});
+        const auto verify = [&, name = folder(language_model) + "/"](const auto &files) {
+            for (const auto &file : files) verify_file(root, {name + file.path, file.size, file.digest});
+        };
+        verify(language_copies);
         verify_file(root, text_tokenizer);
-        for (const auto &file : language) {
-            if (file.path.starts_with(folder)) verify_file(root, file);
-        }
+        verify(language[static_cast<std::size_t>(language_model)]);
     }
     for (const auto &file : audio) verify_file(root, file);
 }

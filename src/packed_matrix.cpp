@@ -8,10 +8,22 @@
 namespace one::flash {
 namespace {
 
-/// Every scale of the released files fits FP16 exactly, except for groups of zeros. Minimums can round.
-ggml_fp16_t half(float value) {
+/// Accept only scales that FP16 keeps exactly. Groups without weights have a scale near the smallest float.
+/// They become zero, and so does their minimum.
+ggml_fp16_t exact_scale(float value) {
     const auto result = ggml_fp32_to_fp16(value);
-    if (!std::isfinite(ggml_fp16_to_fp32(result))) throw std::runtime_error("Quantization scale exceeds FP16");
+    const bool empty = value > 0 && value < 1e-30f;
+    const bool exact = value > 0 && std::isfinite(value) && ggml_fp16_to_fp32(result) == value;
+    if (!empty && !exact) {
+        throw std::runtime_error("Unsupported quantization scale " + std::to_string(value));
+    }
+    return result;
+}
+
+/// The product can need one bit more than FP16 has, so it may round.
+ggml_fp16_t rounded_minimum(float value) {
+    const auto result = ggml_fp32_to_fp16(value);
+    if (!std::isfinite(ggml_fp16_to_fp32(result))) throw std::runtime_error("Quantized minimum exceeds FP16");
     return result;
 }
 
@@ -22,9 +34,6 @@ unsigned nibble(const std::uint8_t *bytes, std::size_t index) {
 
 template<class Block>
 void store(ggml_tensor *tensor, const std::vector<Block> &blocks) {
-    if (blocks.size() * sizeof(Block) != ggml_nbytes(tensor)) {
-        throw std::runtime_error(std::string("Mismatched quantized weight ") + ggml_get_name(tensor));
-    }
     ggml_backend_tensor_set(tensor, blocks.data(), 0, ggml_nbytes(tensor));
 }
 
@@ -34,7 +43,7 @@ PackedMatrix::PackedMatrix(Tensors &file, std::string name)
     : file(file), name(std::move(name)), asymmetric(file.contains(this->name + "_zero_point")) {
     const auto &scale = file.shape(this->name + "_scale");
     const auto original = file.integers<std::int64_t>(this->name + "_shape");
-    if (scale.size() != 2 || original != Shape{scale[0], scale[1] * group_size}) {
+    if (scale.size() != 2 || file.shape(this->name + "_shape") != Shape{2} || original != Shape{scale[0], scale[1] * group_size}) {
         throw std::runtime_error("Expected quantized groups of 32 values in " + this->name);
     }
     height = scale[0];
@@ -47,6 +56,9 @@ PackedMatrix::PackedMatrix(Tensors &file, std::string name)
 }
 
 void PackedMatrix::upload(ggml_tensor *tensor) const {
+    if (tensor->type != type() || tensor->ne[0] != columns() || tensor->ne[1] != rows() || ggml_n_dims(tensor) > 2) {
+        throw std::runtime_error("Mismatched quantized weight " + name);
+    }
     asymmetric ? upload_int4(tensor) : upload_int8(tensor);
 }
 
@@ -57,7 +69,7 @@ void PackedMatrix::upload_int8(ggml_tensor *tensor) const {
     const auto *source = reinterpret_cast<const std::uint8_t *>(words.data());
     std::vector<block_q8_0> blocks(scales.size());
     for (std::size_t i = 0; i < blocks.size(); ++i) {
-        blocks[i].d = half(scales[i]);
+        blocks[i].d = exact_scale(scales[i]);
         for (auto &value : blocks[i].qs) value = std::bit_cast<std::int8_t>(std::uint8_t(*source++ ^ 128));
     }
     store(tensor, blocks);
@@ -74,8 +86,8 @@ void PackedMatrix::upload_int4(ggml_tensor *tensor) const {
     for (std::size_t i = 0; i < blocks.size(); ++i, source += group_size / 2) {
         const auto row = i / groups;
         const auto zero = zeros[row / 8 * groups + i % groups] >> (row % 8 * 4) & 15;
-        blocks[i].d = half(scales[i]);
-        blocks[i].m = half(-scales[i] * static_cast<float>(zero));
+        blocks[i].d = exact_scale(scales[i]);
+        blocks[i].m = rounded_minimum(-scales[i] * static_cast<float>(zero));
         for (std::size_t j = 0; j < group_size / 2; ++j) {
             blocks[i].qs[j] = static_cast<std::uint8_t>(nibble(source, j) | nibble(source, j + group_size / 2) << 4);
         }

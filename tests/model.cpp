@@ -16,7 +16,17 @@ int main() try {
     std::ofstream(path, std::ios::binary) << "abd";
     rejects<ModelError>([&] { verify_file(dir.root, weight); }, "Changed data accepted");
     rejects<ModelError>([&] { verify_file(dir.root, config); }, "Changed config accepted");
-    rejects<ModelError>([&] { verify_model(dir.root, true, "lm"); }, "Missing checkpoint accepted");
+    rejects<ModelError>([&] { verify_model(dir.root, true, LanguageModel::bf16); }, "Missing checkpoint accepted");
+    fs::create_directories(dir.root / "lm" / "loop");
+    std::ofstream(dir.root / "lm" / "loop" / "config.json") << "present";
+    for (const auto model : {LanguageModel::int8, LanguageModel::int4}) {
+        try {
+            verify_model(dir.root, false, model);
+            require(false, "Missing language model accepted");
+        } catch (const ModelError &error) {
+            require(std::string(error.what()).ends_with(": " + folder(model) + "/loop/config.json"), error.what());
+        }
+    }
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

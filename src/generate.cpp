@@ -70,7 +70,7 @@ nlohmann::json render(const Generation &generation, Request &request, ggml_backe
         {"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"seconds", duration},
         {"attribution", "ACE Music https://acemusic.ai"}
     };
-    if (!request.replay) report["language_model"] = generation.language_model;
+    if (!request.replay) report["language_model"] = folder(generation.language_model);
     return report;
 }
 

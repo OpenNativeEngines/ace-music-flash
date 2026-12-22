@@ -65,8 +65,8 @@ of 1.2 over the last 50 tokens. The language model uses the request seed plus on
 The looped language model visits the shared eight layers twice by default. ONE creates
 the initial state with the Flash Threefry noise function, seed 42, divided by the square
 root of the hidden width. The upstream Python converter uses a NumPy fallback for this
-checkpoint. The initial states can differ. Matrix weights use FP16, several small tensors
-use FP32. An equal seed alone cannot establish parity with another implementation.
+checkpoint. The initial states can differ. BF16 matrices are converted to FP16, several small
+tensors to FP32. An equal seed alone cannot establish parity with another implementation.
 
 ## Replay
 

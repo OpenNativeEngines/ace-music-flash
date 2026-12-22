@@ -1,5 +1,6 @@
 #include "render.hpp"
 #include "language.hpp"
+#include "model.hpp"
 #include "music.hpp"
 #include "vocabulary.hpp"
 
@@ -48,7 +49,7 @@ void text_encoders(Window &window, const Song &song, const std::filesystem::path
 
 void condition(Window &window, const Song &song, const Generation &generation, ggml_backend_dev_t device) {
     text_encoders(window, song, generation.model / "dit" / "tokenizer" / "tokenizer.json");
-    const auto model = load_language_model(generation.model / generation.language_model, device);
+    const auto model = load_language_model(generation.model / folder(generation.language_model), device);
     window.music_tokens = generate_tokens(model.get(), music_prompt(song), song.frames, window.seed);
 }
 

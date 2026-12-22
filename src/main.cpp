@@ -53,12 +53,11 @@ private:
     std::map<std::string, Path> values;
 };
 
-std::string language_model(Options &options) {
+LanguageModel language_model(Options &options) {
     const auto name = options.take("--language-model", "lm").string();
-    if (std::ranges::find(language_models, name) == language_models.end()) {
-        throw RequestError("Expected language model lm, lm-int8 or lm-int4");
-    }
-    return name;
+    const auto match = std::ranges::find(language_models, name);
+    if (match == language_models.end()) throw RequestError("Expected language model lm, lm-int8 or lm-int4");
+    return static_cast<LanguageModel>(match - language_models.begin());
 }
 
 int run(int argc, Path::value_type **argv) {

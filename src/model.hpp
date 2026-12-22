@@ -1,5 +1,6 @@
 #pragma once
 
+#include <one/flash.hpp>
 #include <array>
 #include <filesystem>
 #include <stdexcept>
@@ -15,8 +16,12 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-/// Official folders with the same language model in BF16, int8 and int4.
+/// Official folders in the order of LanguageModel.
 inline constexpr std::array<std::string_view, 3> language_models{"lm", "lm-int8", "lm-int4"};
+
+inline std::string folder(LanguageModel model) {
+    return std::string(language_models.at(static_cast<std::size_t>(model)));
+}
 
 struct ModelFile {
     std::string path;
@@ -26,6 +31,6 @@ struct ModelFile {
 
 void verify_file(const std::filesystem::path &root, const ModelFile &file);
 /// Check the audio files. Text mode also needs both tokenizers and the chosen language model.
-void verify_model(const std::filesystem::path &root, bool replay, const std::string &language_model);
+void verify_model(const std::filesystem::path &root, bool replay, LanguageModel language_model);
 
 } // namespace one::flash
