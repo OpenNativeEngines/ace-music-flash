@@ -1,4 +1,5 @@
 #include "fixture.hpp"
+#include "device.hpp"
 #include "language.hpp"
 #include "vocabulary.hpp"
 #include "music.hpp"
@@ -14,8 +15,9 @@ int main(int argc, char **argv) try {
     const bool example = argc > 1 && std::string_view(argv[1]) == "--example";
     const bool vulkan = argc > 1 && std::string_view(argv[1]) == "--vulkan";
     make_lm(dir.root / "lm");
-    const auto device = ggml_backend_dev_by_name(vulkan ? "Vulkan0" : "CPU");
-    require(device != nullptr, "Requested LM device unavailable");
+    ggml_backend_ptr backend(vulkan ? open_device("Vulkan0").release() : ggml_backend_cpu_init());
+    require(bool(backend), "Cannot initialize synthesis device");
+    const auto device = ggml_backend_get_device(backend.get());
     auto model = load_language_model(dir.root / "lm", device);
     const auto *vocab = llama_model_get_vocab(model.get());
     require(llama_vocab_n_tokens(vocab) == 33028, "Incomplete vocabulary");
@@ -29,8 +31,6 @@ int main(int argc, char **argv) try {
     const auto path = example ? fs::path("piano.json") : dir.root / "song.json";
     if (!example) std::ofstream(path) << R"({"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1})";
     auto request = read_request(path);
-    ggml_backend_ptr backend(ggml_backend_dev_init(device, nullptr));
-    require(bool(backend), "Cannot initialize synthesis device");
     const Generation job{dir.root, path, dir.root / "song.wav", dir.root / "rows.f32le", ggml_backend_dev_name(device)};
     const auto report = render(job, request, backend.get());
     const int frames = example ? 480000 : 3840;

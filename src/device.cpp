@@ -1,12 +1,26 @@
 #include <one/flash.hpp>
 #include "device.hpp"
 #include <array>
+#include <cstdlib>
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 namespace one::flash {
 namespace {
+
+/// Compute every sum in FP32. ggml-vulkan clamps FP16 sums without an error, and cooperative matrices
+/// returned wrong values on one driver. ggml checks these variables for presence on first use.
+void require_fp32() {
+    if (std::getenv("ONE_FLASH_FAST_VULKAN")) return;
+    for (const auto *name : {"GGML_VK_DISABLE_F16", "GGML_VK_DISABLE_COOPMAT", "GGML_VK_DISABLE_COOPMAT2"}) {
+#ifdef _WIN32
+        _putenv_s(name, "1");
+#else
+        setenv(name, "1", 1);
+#endif
+    }
+}
 
 /// Resolve Vulkan only after loading the system loader. Discovery must also work on machines without a driver.
 ggml_backend_dev_t adapter(const std::string &name) {
@@ -22,6 +36,7 @@ ggml_backend_dev_t adapter(const std::string &name) {
         throw DeviceUnavailable("Install a graphics driver with a Vulkan loader.");
     }
 #endif
+    require_fp32();
     const auto device = ggml_backend_dev_by_name(name.c_str());
     if (!device || name != ggml_backend_dev_name(device)) {
         throw DeviceUnavailable("Requested Vulkan adapter not found. Check the index and graphics driver.");

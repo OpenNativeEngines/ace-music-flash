@@ -4,11 +4,12 @@
 One request produces one stereo WAV of up to 30.72 seconds. No Python runtime, prebuilt ACE
 worker, background service or network connection is needed at inference time.
 
-**Validation so far** covers reduced synthetic networks in CI on Windows and Linux, plus one
-local run with the released checkpoint on an Apple M5 Pro through MoltenVK. There, replay and
-text mode matched an independent MLX implementation on two songs. Latency, VRAM use and
-compatibility with Radeon and GeForce are unverified. This is an engineering preview. There
-is no signed binary release.
+**Validation so far** covers reduced synthetic networks in CI on Windows and Linux, plus local
+runs with the released checkpoint on an Apple M5 Pro through MoltenVK. Given the same music
+tokens, the latents of two songs differed from an independent MLX implementation by about 1%.
+The language model was compared separately with given tokens. Latency, VRAM use and
+compatibility with Radeon and GeForce are unverified. This is an engineering preview. There is
+no signed binary release.
 
 ## Build
 
@@ -27,7 +28,8 @@ $engine = ".\out\one-ace-flash.exe"
 ```
 
 On macOS, install MoltenVK, the Vulkan loader and headers, SPIR-V headers and shaderc, then
-run the same CMake commands. CI does not cover macOS, and the binary needs these libraries at run time.
+run the same CMake commands. The binary needs MoltenVK and the loader at run time. CI does not
+cover macOS.
 
 `describe` reports the proposed [ONE](https://github.com/OpenNativeEngines/spec) contract
 without loading a driver or reading a checkpoint. `check` runs a known matrix product on
