@@ -23,6 +23,8 @@ struct Generation {
     std::filesystem::path output;
     std::filesystem::path latents;
     std::string device = "Vulkan0";
+    /// Folder of the language model: lm, lm-int8 or lm-int4. Replay mode does not use it.
+    std::string language_model = "lm";
 };
 
 /// Run a single draft request and return a JSON report. Model files must be local.

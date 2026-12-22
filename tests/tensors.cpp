@@ -25,6 +25,14 @@ int main() try {
         require(file.row("w", 1) == Values{-0.5f, 3}, "Wrong embedding row");
         rejects([&] { file.row("w", 2); }, "Read beyond the last row");
         rejects([&] { file.read("missing"); }, "Accepted missing weights");
+        rejects([&] { file.integers<std::uint32_t>("w"); }, "Read BF16 weights as integers");
+    }
+    write(R"({"w":{"shape":[2],"dtype":"I32","data_offsets":[0,8]}})");
+    {
+        Tensors file(path);
+        require(file.integers<std::uint32_t>("w") == std::vector<std::uint32_t>{0x40003f80, 0x4040bf00}, "Integers changed");
+        rejects([&] { file.integers<std::int64_t>("w"); }, "Ignored the integer width");
+        rejects([&] { file.read("w"); }, "Read integers as weights");
     }
     for (const auto *header : {
         R"({"w":{"shape":[2,2],"dtype":"F32","data_offsets":[0,16]}})",

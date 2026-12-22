@@ -8,6 +8,7 @@ function(flash_test name)
 endfunction()
 
 flash_test(tensors)
+flash_test(packed_matrix)
 flash_test(kernels)
 flash_test(model)
 flash_test(request)

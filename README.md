@@ -42,7 +42,8 @@ Use a local copy of the [supported checkpoint revision](https://huggingface.co/A
 only under the [applicable model terms](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).
 Keep the original file layout. The engine verifies file sizes and digests before inference.
 It never downloads weights or writes a converted checkpoint. See the [request guide](docs/requests.md)
-for required files, defaults, replay mode and error codes.
+for required files, defaults, replay mode and error codes. `--language-model lm-int8` or `lm-int4` uses
+a smaller official language model.
 
 ```powershell
 $model = "D:\models\ACE-Music-V1-Flash"

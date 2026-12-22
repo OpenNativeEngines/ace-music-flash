@@ -1,4 +1,5 @@
 #include "language_weights.hpp"
+#include "packed_matrix.hpp"
 #include "weights.hpp"
 #include <dit-generate.h>
 #include <numeric>
@@ -43,11 +44,17 @@ void LanguageWeights::layer(int physical, int logical) {
     vectors[dst + "ssm_norm.weight"] = prefix + "norm.weight";
 }
 
-void LanguageWeights::describe_types(gguf_context *metadata) const {
+void LanguageWeights::describe_types(gguf_context *metadata) {
     ggml_context_ptr ctx(ggml_init({(matrices.size() + 1) * ggml_tensor_overhead(), nullptr, true}));
     for (const auto &[name, source] : matrices) {
-        const auto &s = (name == "loop.projection" ? loop : network).shape(source);
-        auto *tensor = ggml_new_tensor_2d(ctx.get(), GGML_TYPE_F16, s.at(1), s.at(0));
+        ggml_tensor *tensor;
+        if (network.contains(source + "_packed")) {
+            const PackedMatrix matrix(network, source);
+            tensor = ggml_new_tensor_2d(ctx.get(), matrix.type(), matrix.columns(), matrix.rows());
+        } else {
+            const auto &s = (name == "loop.projection" ? loop : network).shape(source);
+            tensor = ggml_new_tensor_2d(ctx.get(), GGML_TYPE_F16, s.at(1), s.at(0));
+        }
         ggml_set_name(tensor, name.c_str());
         gguf_add_tensor(metadata, tensor);
     }
@@ -73,6 +80,10 @@ Values LanguageWeights::loop_vector(const std::string &name, int width, int posi
 void LanguageWeights::upload(ggml_tensor *tensor) {
     const std::string name = ggml_get_name(tensor);
     const auto count = static_cast<std::size_t>(ggml_nelements(tensor));
+    if (ggml_is_quantized(tensor->type)) {
+        PackedMatrix(network, matrices.at(name)).upload(tensor);
+        return;
+    }
     if (tensor->type == GGML_TYPE_F16) {
         auto &file = name == "loop.projection" ? loop : network;
         const auto &source = matrices.at(name);

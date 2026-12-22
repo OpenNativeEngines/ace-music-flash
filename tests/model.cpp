@@ -16,7 +16,7 @@ int main() try {
     std::ofstream(path, std::ios::binary) << "abd";
     rejects<ModelError>([&] { verify_file(dir.root, weight); }, "Changed data accepted");
     rejects<ModelError>([&] { verify_file(dir.root, config); }, "Changed config accepted");
-    rejects<ModelError>([&] { verify_model(dir.root, true); }, "Missing checkpoint accepted");
+    rejects<ModelError>([&] { verify_model(dir.root, true, "lm"); }, "Missing checkpoint accepted");
     return 0;
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
