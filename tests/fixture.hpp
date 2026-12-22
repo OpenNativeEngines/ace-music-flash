@@ -40,6 +40,9 @@ private:
     Values bytes;
 };
 
+/// Its two active lyric features reach 102400 and 51200, so the first one exceeds the FP16 range.
+inline constexpr int loud_lyric = 258;
+
 void make_dit(const fs::path &dir);
 void make_lm(const fs::path &dir);
 void make_decoder(const fs::path &dir);

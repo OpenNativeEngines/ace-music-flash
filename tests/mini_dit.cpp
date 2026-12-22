@@ -13,8 +13,11 @@ json tower(Fixture &f, const std::string &base, bool audio) {
         const auto key = base + ".transformer.layers." + std::to_string(i) + ".";
         f.add(key + "input_layernorm.weight", {width});
         f.add(key + "post_attention_layernorm.weight", {width});
-        for (const auto *name : {"gate", "up", "down"}) {
-            f.add(key + "mlp." + name + "_proj.weight", {width, width});
+        for (const std::string name : {"gate", "up", "down"}) {
+            Fixture::Values matrix(width * width);
+            if (base == "lyrics_encoder") matrix[0] = name == "down" ? 400 : 2;
+            if (base == "lyrics_encoder" && name == "down") matrix[width] = 200;
+            f.add(key + "mlp." + name + "_proj.weight", {width, width}, matrix);
         }
         if (i >= 18) {
             Fixture::Values values(16 * width);
@@ -45,7 +48,10 @@ json tower(Fixture &f, const std::string &base, bool audio) {
     f.add(base + (audio ? ".final_norm.weight" : ".norm.weight"), {width});
     if (!audio) {
         Fixture::Values embeddings(260 * width);
-        if (base == "lyrics_encoder") embeddings[259 * width] = std::numeric_limits<float>::quiet_NaN();
+        if (base == "lyrics_encoder") {
+            embeddings[loud_lyric * width] = 1;
+            embeddings[259 * width] = std::numeric_limits<float>::quiet_NaN();
+        }
         f.add(base + ".embed_tokens.weight", {260, width}, embeddings);
     }
     return {{"num_hidden_layers", count}, {"hidden_size", width}, {"num_attention_heads", 1},
