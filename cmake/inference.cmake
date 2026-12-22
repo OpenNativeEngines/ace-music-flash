@@ -31,7 +31,7 @@ FetchContent_Declare(llama
     URL_HASH SHA256=6f8b8d144bbbfca47c5c0e9b3b636d6b320f84b2978ba507dc275d155479ae06
     PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=<SOURCE_DIR>/..
         "${GIT_EXECUTABLE}" apply "${ace_SOURCE_DIR}/src/cpp/llama.patch"
-        "${CMAKE_CURRENT_LIST_DIR}/ggml-int8.patch")
+        "${CMAKE_CURRENT_LIST_DIR}/ggml-features.patch")
 FetchContent_MakeAvailable(llama)
 
 set(hash_dir "${llama_SOURCE_DIR}/vendor/hash")

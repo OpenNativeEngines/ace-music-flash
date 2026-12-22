@@ -1,9 +1,11 @@
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -5320,6 +5320,10 @@
+@@ -5319,7 +5319,11 @@
+ 
          if (!vk11_features.storageBuffer16BitAccess) {
              std::cerr << "ggml_vulkan: device " << GGML_VK_NAME << idx << " does not support 16-bit storage." << std::endl;
-             throw std::runtime_error("Unsupported device");
+-            throw std::runtime_error("Unsupported device");
++            throw std::runtime_error("The Vulkan device does not support 16-bit storage.");
 +        }
 +
 +        if (!vk12_features.shaderInt8) {
