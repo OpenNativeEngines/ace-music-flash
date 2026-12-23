@@ -5,7 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
-#include <memory>
+#include <random>
 
 namespace one::flash {
 namespace {
@@ -67,6 +67,11 @@ private:
     bool complete = false;
 };
 
+/// Create and remove a file next to the target, so that an unwritable folder fails before inference.
+void require_writable(const std::filesystem::path &target) {
+    NewFile(target.parent_path() / (".one-" + std::to_string(std::random_device{}())));
+}
+
 void wave_header(NewFile &file, std::uint32_t frames) {
     constexpr std::uint32_t rate = contract::sample_rate;
     constexpr std::uint16_t stride = 2 * sizeof(float);
@@ -93,9 +98,12 @@ void wave_header(NewFile &file, std::uint32_t frames) {
 
 void check_outputs(const std::filesystem::path &wav, const std::filesystem::path &rows) {
     const auto audio = destination(wav);
-    if (!rows.empty() && audio == destination(rows)) {
-        throw OutputError("Choose separate paths for audio and latents");
+    if (!rows.empty()) {
+        const auto latents = destination(rows);
+        if (audio == latents) throw OutputError("Choose separate paths for audio and latents");
+        require_writable(latents);
     }
+    require_writable(audio);
 }
 
 void write_output(const std::filesystem::path &wav, const std::filesystem::path &rows,

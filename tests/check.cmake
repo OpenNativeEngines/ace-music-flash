@@ -1,20 +1,21 @@
 cmake_minimum_required(VERSION 3.25)
 
 # No driver, an unavailable index and an explicitly requested CPU must never trigger generation.
-function(expect_unavailable device)
+function(expect_unavailable device reason)
     execute_process(COMMAND "${CLI}" check --device "${device}"
         RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics)
     if(NOT status EQUAL 3)
         message(FATAL_ERROR "${device} returned ${status}, expected 3. ${output} ${diagnostics}")
     endif()
     string(JSON code GET "${output}" error code)
+    string(JSON message GET "${output}" error message)
     string(JSON available GET "${output}" available)
-    if(NOT code STREQUAL "device_unavailable" OR available)
+    if(NOT code STREQUAL "device_unavailable" OR available OR NOT message MATCHES "${reason}")
         message(FATAL_ERROR "Ambiguous device error: ${output}")
     endif()
 endfunction()
-expect_unavailable(CPU)
-expect_unavailable(Vulkan9999)
+expect_unavailable(CPU Vulkan)
+expect_unavailable(Vulkan9999 Vulkan)
 if(REQUIRE_VULKAN)
     execute_process(COMMAND "${CLI}" check
         RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics)
@@ -26,4 +27,7 @@ if(REQUIRE_VULKAN)
     if(NOT device STREQUAL "Vulkan0" OR NOT available)
         message(FATAL_ERROR "No working Vulkan backend: ${output}")
     endif()
+    # ggml throws on this value while it opens the device. The reason must survive its C interface.
+    set(ENV{GGML_VK_FORCE_MAX_ALLOCATION_SIZE} invalid)
+    expect_unavailable(Vulkan0 stoull)
 endif()

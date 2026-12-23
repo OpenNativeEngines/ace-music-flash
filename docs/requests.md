@@ -68,6 +68,13 @@ window against another implementation. Provide real reference IDs for a meaningf
 Both modes accept `seed` (0–4294967295, default 0), `steps` (1–64, default 16) and
 `sampler` (`midpoint` by default, also `euler` or `ab3`).
 
+## Vulkan precision
+
+Every command computes sums in FP32 and leaves cooperative matrices unused. ggml-vulkan clamps
+FP16 sums to ±65504 without an error, and the released lyric encoder exceeds that range. To
+measure the faster path, set the environment variable `ONE_FLASH_FAST_VULKAN` to any value.
+Do not use it for songs: it is known to encode lyrics incorrectly.
+
 ## Output and errors
 
 A WAV contains 1,920 interleaved stereo frames per music ID at 48,000 Hz, with 32-bit
