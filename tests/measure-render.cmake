@@ -1,17 +1,25 @@
 cmake_minimum_required(VERSION 3.25)
 
-file(WRITE gpu-request.json [=[{"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1}]=])
-execute_process(COMMAND "${TOOL}" --draft --device "${DEVICE}" --request gpu-request.json
+set(selection)
+if(LANGUAGE_MODEL)
+    set(selection --language-model "${LANGUAGE_MODEL}")
+else()
+    set(LANGUAGE_MODEL lm)
+endif()
+set(request "gpu-request-${LANGUAGE_MODEL}.json")
+file(WRITE "${request}" [=[{"caption":"Hi!","duration_seconds":0.08,"seed":5,"steps":1}]=])
+execute_process(COMMAND "${TOOL}" --draft --device "${DEVICE}" --request "${request}" ${selection}
     RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics)
-file(REMOVE gpu-request.json)
+file(REMOVE "${request}")
 if(NOT status EQUAL 0)
     message(FATAL_ERROR "Measurement failed: ${status} ${output} ${diagnostics}")
 endif()
 
-foreach(key status workload device adapter renders sample_frames render_seconds seed steps music_tokens)
+foreach(key status workload language_model device adapter renders sample_frames render_seconds seed steps music_tokens)
     string(JSON ${key} GET "${output}" ${key})
 endforeach()
 if(NOT status STREQUAL "draft" OR NOT workload STREQUAL "synthetic" OR NOT device STREQUAL DEVICE
+        OR NOT language_model STREQUAL LANGUAGE_MODEL
         OR renders LESS 1 OR NOT sample_frames EQUAL 3840 OR NOT render_seconds GREATER 0
         OR NOT seed EQUAL 5 OR NOT steps EQUAL 1 OR NOT music_tokens EQUAL 2)
     message(FATAL_ERROR "Unexpected Flash render: ${output}")

@@ -12,9 +12,10 @@ namespace {
 static_assert(std::endian::native == std::endian::little);
 
 unsigned bytes_per_value(const std::string &type) {
-    if (type == "F32") return 4;
+    if (type == "I64") return 8;
+    if (type == "F32" || type == "I32") return 4;
     if (type == "BF16" || type == "F16") return 2;
-    throw std::runtime_error("Expected BF16, F16 or F32 weights");
+    throw std::runtime_error("Unsupported tensor type " + type);
 }
 
 std::uint64_t volume(const Shape &shape, std::uint64_t limit) {
@@ -80,6 +81,7 @@ const Shape &Tensors::shape(const std::string &name) const {
 }
 
 Values Tensors::slice(const Entry &entry, std::uint64_t start, std::uint64_t count) {
+    if (entry.dtype.starts_with('I')) throw std::runtime_error("Expected BF16, F16 or F32 weights");
     const auto bytes = bytes_per_value(entry.dtype);
     file.seekg(entry.offset + start * bytes);
     Values result(count);
@@ -118,5 +120,18 @@ Values Tensors::row(const std::string &name, std::size_t id) {
     const auto width = entry.shape.back();
     return slice(entry, id * width, width);
 }
+
+template<class T>
+std::vector<T> Tensors::integers(const std::string &name) {
+    const auto &entry = at(name);
+    if (entry.dtype != "I" + std::to_string(8 * sizeof(T))) throw std::runtime_error("Unexpected type of " + name);
+    std::vector<T> result(entry.count);
+    file.seekg(entry.offset);
+    file.read(reinterpret_cast<char *>(result.data()), result.size() * sizeof(T));
+    return result;
+}
+
+template std::vector<std::int64_t> Tensors::integers(const std::string &);
+template std::vector<std::uint32_t> Tensors::integers(const std::string &);
 
 } // namespace one::flash

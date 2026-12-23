@@ -32,6 +32,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build --parallel 4
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cxx = @(ninja -C build -t commands | Where-Object { $_ -match 'cl\.exe.* /TP ' })
+          if (!$cxx -or ($cxx -notmatch ' /EHc- ')) { throw 'C++ sources must handle exceptions from C functions' }
+          $cxx -match 'ggml-(vulkan|backend)\.cpp$|device\.cpp$'
           cmake --install build --prefix out --component one
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $deps = dumpbin /dependents .\out\one-ace-flash.exe

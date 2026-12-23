@@ -1,4 +1,5 @@
 #include "fixture.hpp"
+#include "device.hpp"
 #include "inference.hpp"
 #include "output.hpp"
 #include <ggml-cpu.h>
@@ -22,7 +23,7 @@ int main(int argc, char **) try {
     make_dit(dir.root / "dit");
     make_decoder(dir.root / "decoder");
     const bool vulkan = argc > 1;
-    ggml_backend_ptr backend(vulkan ? ggml_backend_init_by_name("Vulkan0", nullptr) : ggml_backend_cpu_init());
+    ggml_backend_ptr backend(vulkan ? open_device("Vulkan0").release() : ggml_backend_cpu_init());
     require(bool(backend), "Selected device unavailable");
     if (!vulkan) ggml_backend_cpu_set_n_threads(backend.get(), 2);
 

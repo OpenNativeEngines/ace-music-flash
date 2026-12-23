@@ -17,7 +17,7 @@ std::string describe() {
     const json audio = {
         {"status", "draft"}, {"opt_in", true}, {"opt_in_flag", "--draft"},
         {"required_options", {"--model", "--request", "--output"}},
-        {"optional_options", {"--device", "--latents"}},
+        {"optional_options", {"--device", "--latents", "--language-model"}},
         {"modes", {
             {"text", {{"required", {"caption"}}, {"optional", {"lyrics", "language", "bpm",
                 "keyscale", "timesignature", "duration_seconds"}}, {"required_with_lyrics", {"language"}}}},
@@ -26,6 +26,7 @@ std::string describe() {
         {"defaults", {{"mode", "text"}, {"seed", window.seed}, {"steps", window.steps}, {"sampler", window.sampler},
             {"duration_seconds", song.frames / contract::frames_per_second}, {"bpm", song.bpm},
             {"keyscale", song.keyscale}, {"timesignature", song.timesignature}}},
+        {"language_models", language_models},
         {"samplers", {"midpoint", "euler", "ab3"}},
         {"limits", {{"frames_per_second", contract::frames_per_second}, {"max_frames", contract::max_frames},
             {"max_prompt_ids", contract::max_prompt}, {"max_lyric_ids", contract::max_lyrics},

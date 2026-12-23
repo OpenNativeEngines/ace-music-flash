@@ -4,6 +4,7 @@
 #include "render.hpp"
 #include "monitor.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <format>
@@ -40,6 +41,14 @@ ggml_backend_ptr open_backend(const std::string &device, bool synthetic) {
     return open_device(device);
 }
 
+/// Write small models in the released layout. Replay does not need the language model.
+void make_models(const Generation &job, bool replay) {
+    constexpr std::array bits{32, 8, 4};
+    if (!replay) test::make_lm(job.model / folder(job.language_model), bits.at(static_cast<std::size_t>(job.language_model)));
+    test::make_dit(job.model / "dit");
+    test::make_decoder(job.model / "decoder");
+}
+
 /// Repeat complete synthetic renders long enough for several one-second samples.
 json workload(const Generation &job, Request &request, ggml_backend_t backend, bool repeat) {
     const auto start = Clock::now();
@@ -51,12 +60,14 @@ json workload(const Generation &job, Request &request, ggml_backend_t backend, b
         ++renders;
     } while (repeat && Clock::now() - start < std::chrono::seconds(6));
     const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
-    return {
+    json report{
         {"status", "draft"}, {"device", job.device}, {"adapter", result.at("driver")}, {"mode", result.at("mode")},
         {"seed", request.window.seed}, {"steps", request.window.steps}, {"sampler", request.window.sampler},
         {"music_tokens", result.at("music_tokens")}, {"sample_frames", result.at("sample_frames")},
         {"renders", renders}, {"render_seconds", seconds}
     };
+    if (!request.replay) report["language_model"] = result.at("language_model");
+    return report;
 }
 
 void print_report(const json &report) {
@@ -82,23 +93,20 @@ int run(int argc, Path::value_type **argv) {
     const auto model = options.take("--model");
     const auto path = options.required("--request");
     const auto device = options.take("--device", "Vulkan0").string();
+    const auto language = language_model(options);
     options.validate();
     auto request = read_request(path);
     const bool synthetic = model.empty();
     if (!synthetic) {
-        verify_model(model, request.replay);
+        verify_model(model, request.replay, language);
     } else if (request.replay) {
         check_replay_ids("prompt_ids", request.window.prompt_ids, test::dit_text_rows);
         check_replay_ids("lyric_ids", request.window.lyric_ids, test::non_finite_lyric_id);
     }
     const auto backend = open_backend(device, synthetic);
     test::Directory dir("gpu");
-    const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device};
-    if (synthetic) {
-        if (!request.replay) test::make_lm(dir.root / "lm");
-        test::make_dit(dir.root / "dit");
-        test::make_decoder(dir.root / "decoder");
-    }
+    const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device, language};
+    if (synthetic) make_models(job, request.replay);
 #ifdef _WIN32
     const auto pid = GetCurrentProcessId();
 #else

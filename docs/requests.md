@@ -7,7 +7,7 @@ The flag `--draft` opts into an experimental API. It does not accept a model lic
 
 ## Local files
 
-Point `--model` to the root of the pinned BF16 checkpoint. Keep the following files from
+Point `--model` to the root of the pinned checkpoint. Keep the following files from
 revision `24af681c6be59f85cca8213a898de2e0b854ea04`.
 
 | Directory | Files | Needed for |
@@ -15,8 +15,28 @@ revision `24af681c6be59f85cca8213a898de2e0b854ea04`.
 | `decoder/` | `config.json`, `weights.safetensors` | Both modes |
 | `dit/` | `config.json`, `weights.safetensors` | Both modes |
 | `dit/tokenizer/` | `tokenizer.json` | Text |
-| `lm/` | `config.json`, `model.safetensors`, `tokenizer.json` | Text |
-| `lm/loop/` | `config.json`, `weights.safetensors` | Text |
+| `lm/`, `lm-int8/` or `lm-int4/` | `config.json`, `model.safetensors`, `tokenizer.json` | Text |
+| `loop/` in the same folder | `config.json`, `weights.safetensors` | Text |
+
+### Language model
+
+`--language-model` selects one of the three official folders for `check` and `generate_audio`.
+Only this folder has to exist. If it is missing, incomplete or different from the pinned revision,
+the command fails with `model_invalid`. The engine never falls back to another folder. Replay mode
+does not use the language model and ignores the option.
+
+| Value | Stored matrices | Size of `model.safetensors` |
+| --- | --- | --- |
+| `lm` (default) | BF16 | 3.90 GB |
+| `lm-int8` | Symmetric 8-bit integers in groups of 32 | 2.61 GB |
+| `lm-int4` | Asymmetric 4-bit integers in groups of 32 | 1.95 GB |
+
+The quantized matrices stay quantized in device memory, as `Q8_0` or `Q4_1` blocks. Their integers
+are not changed. ggml stores the group scales and minimums in FP16. All scales of the released files
+fit exactly, apart from 896 groups whose weights are below 1e-37. A group whose scale is below 1e-30
+becomes zero. Any other scale that FP16 cannot store exactly is an error. In `lm-int4`,
+2% of the minimums are rounded, by less than 0.007 quantization steps. The embedding, the loop projection
+and all vectors are the same in every folder. The audio models exist only in full size.
 
 `check --model DIR` verifies text mode. Add `--mode replay` to check only the audio files.
 Use `--device Vulkan1` to select another adapter. The default is `Vulkan0`. A successful
@@ -46,8 +66,8 @@ of 1.2 over the last 50 tokens. The language model uses the request seed plus on
 The looped language model visits the shared eight layers twice by default. ONE creates
 the initial state with the Flash Threefry noise function, seed 42, divided by the square
 root of the hidden width. The upstream Python converter uses a NumPy fallback for this
-checkpoint. The initial states can differ. Matrix weights use FP16, several small tensors
-use FP32. An equal seed alone cannot establish parity with another implementation.
+checkpoint. The initial states can differ. BF16 matrices are converted to FP16, several small
+tensors to FP32. An equal seed alone cannot establish parity with another implementation.
 
 ## Replay
 
@@ -68,11 +88,20 @@ window against another implementation. Provide real reference IDs for a meaningf
 Both modes accept `seed` (0–4294967295, default 0), `steps` (1–64, default 16) and
 `sampler` (`midpoint` by default, also `euler` or `ab3`).
 
+## Vulkan precision
+
+Every command computes sums in FP32 and leaves cooperative matrices unused. ggml-vulkan clamps
+FP16 sums to ±65504 without an error, and the released lyric encoder exceeds that range. Integer
+products are disabled too, because they round the inputs of quantized matrices to 8 bits. To
+measure the faster path, set the environment variable `ONE_FLASH_FAST_VULKAN` to any value.
+Do not use it for songs: it is known to encode lyrics incorrectly.
+
 ## Output and errors
 
 A WAV contains 1,920 interleaved stereo frames per music ID at 48,000 Hz, with 32-bit
 floating-point samples. Optional `--latents` writes raw little-endian float32 rows in
-`[music_tokens, 128]` order. Stage durations are in seconds and include weight loading.
+`[music_tokens, 128]` order. In text mode, `language_model` names the folder used. Stage
+durations are in seconds and include weight loading.
 
 `audio_graphs` describes the final DiT backbone graph and decoder chunk. Each entry
 reports allocated weight and compute buffer sizes in bytes, counts of Vulkan and CPU

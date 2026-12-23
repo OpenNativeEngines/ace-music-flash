@@ -4,6 +4,7 @@
 #include "model.hpp"
 #include "output.hpp"
 #include "request.hpp"
+#include <algorithm>
 #include <iostream>
 #include <llama.h>
 #include <map>
@@ -52,6 +53,14 @@ public:
 private:
     std::map<std::string, Path> values;
 };
+
+/// Read the official folder name of the language model. The default is the BF16 variant.
+inline LanguageModel language_model(Options &options) {
+    const auto name = options.take("--language-model", "lm").string();
+    const auto match = std::ranges::find(language_models, name);
+    if (match == language_models.end()) throw RequestError("Expected language model lm, lm-int8 or lm-int4");
+    return static_cast<LanguageModel>(match - language_models.begin());
+}
 
 /// Keep command errors and diagnostics identical across the two executables.
 inline int invoke(int argc, Path::value_type **argv, auto command) try {

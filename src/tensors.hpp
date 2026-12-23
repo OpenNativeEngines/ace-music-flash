@@ -21,6 +21,9 @@ public:
     Values read(const std::string &name);
     Values block(const std::string &name, std::size_t offset, std::size_t count);
     Values row(const std::string &name, std::size_t id);
+    /// Read a whole I64 or I32 tensor. The type must match the file.
+    template<class T>
+    std::vector<T> integers(const std::string &name);
 
 private:
     struct Entry {

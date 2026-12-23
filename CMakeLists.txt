@@ -9,6 +9,8 @@ endif()
 if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>)
+    # ggml throws through its C interface. CMake's default /EHsc assumes that C functions never throw.
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/EHc->)
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 endif()
 
@@ -17,7 +19,7 @@ include(cmake/inference.cmake)
 add_library(one-flash STATIC
     src/describe.cpp src/device.cpp src/tensors.cpp src/model.cpp src/request.cpp src/output.cpp
     src/weights.cpp src/tower.cpp src/denoise.cpp src/decode.cpp src/kernels.cpp src/generate.cpp
-    src/vocabulary.cpp src/language.cpp src/language_weights.cpp src/music.cpp src/condition.cpp)
+    src/vocabulary.cpp src/language.cpp src/language_weights.cpp src/packed_matrix.cpp src/music.cpp src/condition.cpp)
 target_compile_features(one-flash PUBLIC cxx_std_20)
 target_include_directories(one-flash PUBLIC include)
 target_include_directories(one-flash SYSTEM PRIVATE "${ace_SOURCE_DIR}/src/cpp/src"

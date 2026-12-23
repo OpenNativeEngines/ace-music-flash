@@ -25,7 +25,8 @@ for the full [replay ID ranges](requests.md#replay).
 
 To measure **one** generation with an authorized local checkpoint, add
 `--model D:\models\ACE-Music-V1-Flash`. The usual [model and request checks](requests.md)
-apply. A failed model check stops the run. The tool never fetches weights. It cleans up
+apply. A failed model check stops the run. `--language-model lm-int8` or `lm-int4` selects a
+smaller [language model](requests.md#language-model), also for synthetic runs. The tool never fetches weights. It cleans up
 its temporary WAV and synthetic files on exit.
 
 ## What the percentage means
@@ -59,7 +60,7 @@ interval is excluded. No percentages are assigned to individual model stages.
 The tool writes a summary and diagnostics to stderr and one JSON object to stdout.
 Exit code 0 means rendering succeeded. Check `gpu_usage.available` before using any percentage.
 The outer object identifies the adapter, workload, mode, request settings, number of
-renders and total `render_seconds`. The table describes the fields in `gpu_usage`.
+renders and total `render_seconds`. In text mode, `language_model` names the folder used. The table describes the fields in `gpu_usage`.
 
 | Field | Meaning |
 | --- | --- |

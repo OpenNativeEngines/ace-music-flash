@@ -12,6 +12,7 @@ function(flash_test name)
 endfunction()
 
 flash_test(tensors)
+flash_test(packed_matrix)
 flash_test(kernels)
 flash_test(model)
 flash_test(request)
@@ -43,12 +44,15 @@ if(ONE_TEST_CPU_ONLY)
     target_compile_definitions(measure-gpu PRIVATE ONE_TEST_CPU_ONLY)
     add_test(NAME measure-gpu-cpu COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:measure-gpu>
         -DDEVICE=CPU -P "${CMAKE_CURRENT_SOURCE_DIR}/measure-render.cmake")
+    add_test(NAME measure-gpu-quantized COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:measure-gpu>
+        -DDEVICE=CPU -DLANGUAGE_MODEL=lm-int4 -P "${CMAKE_CURRENT_SOURCE_DIR}/measure-render.cmake")
 else()
     add_dependencies(measure-gpu ggml-vulkan)
     target_include_directories(measure-gpu SYSTEM PRIVATE "$<TARGET_PROPERTY:ggml-vulkan,INCLUDE_DIRECTORIES>")
 endif()
 
 if(ONE_REQUIRE_VULKAN)
+    flash_test(precision-vulkan)
     add_test(NAME window-vulkan COMMAND test-window --vulkan)
     add_test(NAME language-vulkan COMMAND test-language --vulkan)
     add_test(NAME measure-gpu-vulkan COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:measure-gpu>
