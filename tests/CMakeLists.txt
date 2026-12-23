@@ -56,5 +56,5 @@ if(ONE_REQUIRE_VULKAN)
     add_test(NAME window-vulkan COMMAND test-window --vulkan)
     add_test(NAME language-vulkan COMMAND test-language --vulkan)
     add_test(NAME measure-gpu-vulkan COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:measure-gpu>
-        -DDEVICE=Vulkan0 -P "${CMAKE_CURRENT_SOURCE_DIR}/measure-render.cmake")
+        -DDEVICE=Vulkan0 -DLANGUAGE_MODEL=lm-int4 -P "${CMAKE_CURRENT_SOURCE_DIR}/measure-render.cmake")
 endif()

@@ -22,8 +22,9 @@ revision `24af681c6be59f85cca8213a898de2e0b854ea04`.
 
 `--language-model` selects one of the three official folders for `check` and `generate_audio`.
 Only this folder has to exist. If it is missing, incomplete or different from the pinned revision,
-the command fails with `model_invalid`. The engine never falls back to another folder. Replay mode
-does not use the language model and ignores the option.
+the command fails with `model_invalid`. The engine never falls back to another folder.
+Replay mode validates `--language-model` but does not load a language model or include
+`language_model` in the report.
 
 | Value | Stored matrices | Size of `model.safetensors` |
 | --- | --- | --- |

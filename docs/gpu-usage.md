@@ -26,8 +26,10 @@ for the full [replay ID ranges](requests.md#replay).
 To measure **one** generation with an authorized local checkpoint, add
 `--model D:\models\ACE-Music-V1-Flash`. The usual [model and request checks](requests.md)
 apply. A failed model check stops the run. `--language-model lm-int8` or `lm-int4` selects a
-smaller [language model](requests.md#language-model), also for synthetic runs. The tool never fetches weights. It cleans up
-its temporary WAV and synthetic files on exit.
+smaller [language model](requests.md#language-model), also for synthetic runs.
+Replay mode validates `--language-model` but does not load a language model or include
+`language_model` in the report. The tool never fetches weights. It cleans up its temporary
+WAV and synthetic files on exit.
 
 ## What the percentage means
 
