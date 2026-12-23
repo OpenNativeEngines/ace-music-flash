@@ -80,6 +80,9 @@ private:
     std::map<std::string, Tensor> tensors;
 };
 
+inline constexpr int dit_text_rows = 260;
+inline constexpr int non_finite_lyric_id = dit_text_rows - 1;
+
 void make_dit(const fs::path &dir);
 /// Store linear layers with 32, 8 or 4 bits per value, like the released folders lm, lm-int8 and lm-int4.
 void make_lm(const fs::path &dir, int bits = 32);

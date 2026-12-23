@@ -44,9 +44,9 @@ json tower(Fixture &f, const std::string &base, bool audio) {
     }
     f.add(base + (audio ? ".final_norm.weight" : ".norm.weight"), {width});
     if (!audio) {
-        Fixture::Values embeddings(260 * width);
-        if (base == "lyrics_encoder") embeddings[259 * width] = std::numeric_limits<float>::quiet_NaN();
-        f.add(base + ".embed_tokens.weight", {260, width}, embeddings);
+        Fixture::Values embeddings(dit_text_rows * width);
+        if (base == "lyrics_encoder") embeddings[non_finite_lyric_id * width] = std::numeric_limits<float>::quiet_NaN();
+        f.add(base + ".embed_tokens.weight", {dit_text_rows, width}, embeddings);
     }
     return {{"num_hidden_layers", count}, {"hidden_size", width}, {"num_attention_heads", 1},
             {"num_key_value_heads", 1}, {"head_dim", width}, {"linear_num_value_heads", 1},

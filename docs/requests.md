@@ -22,8 +22,9 @@ revision `24af681c6be59f85cca8213a898de2e0b854ea04`.
 
 `--language-model` selects one of the three official folders for `check` and `generate_audio`.
 Only this folder has to exist. If it is missing, incomplete or different from the pinned revision,
-the command fails with `model_invalid`. The engine never falls back to another folder. Replay mode
-does not use the language model and ignores the option.
+the command fails with `model_invalid`. The engine never falls back to another folder.
+Replay mode validates `--language-model` but does not load a language model or include
+`language_model` in the report.
 
 | Value | Stored matrices | Size of `model.safetensors` |
 | --- | --- | --- |
@@ -108,6 +109,8 @@ reports allocated weight and compute buffer sizes in bytes, counts of Vulkan and
 nodes, and CPU operations grouped by type. Counts exclude views, reshapes, language model
 execution, text encoding and the host inverse STFT. Measure peak VRAM separately with
 a GPU profiler. Windows also reports the peak process working set in bytes when available.
+Graph counts and buffer sizes cannot establish GPU utilization. Use the optional
+[Windows measurement tool](gpu-usage.md) to sample GPU engine activity during rendering.
 
 | Exit code | Error code | Action |
 | --- | --- | --- |
