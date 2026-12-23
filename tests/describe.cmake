@@ -15,10 +15,12 @@ string(JSON mode GET "${output}" operations generate_audio defaults mode)
 string(JSON frames GET "${output}" operations generate_audio limits max_frames)
 string(JSON flag GET "${output}" operations generate_audio opt_in_flag)
 string(JSON max_steps GET "${output}" operations generate_audio limits max_steps)
+string(JSON language GET "${output}" operations generate_audio language_models)
 string(JSON ready GET "${output}" vulkan_compiled)
 if(NOT engine STREQUAL "ace-music-flash" OR NOT api STREQUAL "draft" OR NOT draft
         OR NOT mode STREQUAL "text" OR NOT frames EQUAL 768
         OR NOT flag STREQUAL "--draft" OR NOT max_steps EQUAL 64
+        OR NOT language MATCHES "\"lm\".*\"lm-int8\".*\"lm-int4\""
         OR NOT rate EQUAL 48000 OR NOT channels EQUAL 2)
     message(FATAL_ERROR "Incorrect Flash contract: ${output}")
 endif()

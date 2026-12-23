@@ -34,25 +34,42 @@ void tokenizer(const fs::path &directory, bool music) {
     std::ofstream(directory / "tokenizer.json", std::ios::binary) << json{{"model", bpe}, {"added_tokens", special}};
 }
 
-void layer(Fixture &f, int index) {
+/// Fill a matrix with zeros, apart from an optional one in the first column. Zero takes the stored value
+/// of the zero point, 128 in eight bits.
+void linear(Fixture &f, const std::string &name, int rows, int bits, int one = -1) {
+    const auto weight = [one](int row, int column) { return row == one && column == 0; };
+    if (bits == 32) {
+        Fixture::Values values(rows * width);
+        if (one >= 0) values[one * width] = 1;
+        return f.add(name, {rows, width}, values);
+    }
+    const int zero = bits == 8 ? 128 : 5;
+    f.pack(name, {rows, width}, bits, Fixture::Values(rows * width / 32, 1.0f),
+           [=](int row, int column) { return zero + weight(row, column); }, [zero](int, int) { return zero; });
+}
+
+void layer(Fixture &f, int index, int bits) {
     const auto key = "model.language_model.layers." + std::to_string(index) + ".";
     f.add(key + "input_layernorm.weight", {width});
     f.add(key + "post_attention_layernorm.weight", {width});
-    for (const std::string name : {"gate", "down", "up"}) f.add(key + "mlp." + name + "_proj.weight", {width, width});
+    const bool last = index == 23;
+    linear(f, key + "mlp.gate_proj.weight", width, bits, last ? 0 : -1);
+    linear(f, key + "mlp.up_proj.weight", width, bits, last ? 0 : -1);
+    linear(f, key + "mlp.down_proj.weight", width, bits, last ? 1 : -1);
     if (index % 4 == 3) {
         for (const std::string name : {"q", "k", "v", "o"}) {
-            f.add(key + "self_attn." + name + "_proj.weight", {name == "q" ? width * 2 : width, width});
+            linear(f, key + "self_attn." + name + "_proj.weight", name == "q" ? width * 2 : width, bits);
         }
         f.add(key + "self_attn.q_norm.weight", {width});
         f.add(key + "self_attn.k_norm.weight", {width});
         return;
     }
     const auto prefix = key + "linear_attn.";
-    f.add(prefix + "in_proj_qkv.weight", {3 * width, width});
-    f.add(prefix + "in_proj_z.weight", {width, width});
-    f.add(prefix + "in_proj_a.weight", {1, width});
-    f.add(prefix + "in_proj_b.weight", {1, width});
-    f.add(prefix + "out_proj.weight", {width, width});
+    linear(f, prefix + "in_proj_qkv.weight", 3 * width, bits);
+    linear(f, prefix + "in_proj_z.weight", width, bits);
+    linear(f, prefix + "in_proj_a.weight", 1, bits);
+    linear(f, prefix + "in_proj_b.weight", 1, bits);
+    linear(f, prefix + "out_proj.weight", width, bits);
     f.add(prefix + "conv1d.weight", {3 * width, 1, 4});
     for (const std::string name : {"dt_bias", "A_log"}) f.add(prefix + name, {1});
     f.add(prefix + "norm.weight", {width});
@@ -60,12 +77,16 @@ void layer(Fixture &f, int index) {
 
 } // namespace
 
-void make_lm(const fs::path &directory) {
+/// The loop writes the first component. The last feed-forward layer turns it into a larger second one,
+/// so music token 2 wins. Without that layer, token 1 would win.
+void make_lm(const fs::path &directory, int bits) {
     Fixture f;
-    for (int i = 0; i < 24; ++i) layer(f, i);
+    for (int i = 0; i < 24; ++i) layer(f, i, bits);
     Fixture::Values table(vocab_size * width);
     table[10 * width] = 1;
     table[(first_music + 1) * width] = 8;
+    table[(first_music + 2) * width] = 1;
+    table[(first_music + 2) * width + 1] = 8;
     f.add("model.language_model.embed_tokens.weight", {vocab_size, width}, table);
     f.add("model.language_model.norm.weight", {width});
     const json config{

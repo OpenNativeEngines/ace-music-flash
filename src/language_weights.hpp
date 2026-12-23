@@ -10,7 +10,8 @@ namespace one::flash {
 class LanguageWeights {
 public:
     explicit LanguageWeights(const std::filesystem::path &directory);
-    void describe_types(gguf_context *metadata) const;
+    /// Declare BF16 matrices as FP16 and packed ones in their ggml block format.
+    void describe_types(gguf_context *metadata);
     void upload(ggml_tensor *tensor);
 
 private:

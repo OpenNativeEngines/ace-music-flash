@@ -30,7 +30,7 @@ std::string generate_audio(const Generation &generation) {
     const auto start = Clock::now();
     auto request = read_request(generation.request);
     check_outputs(generation.output, generation.latents);
-    verify_model(generation.model, request.replay);
+    verify_model(generation.model, request.replay, generation.language_model);
     const auto backend = open_device(generation.device);
     const auto ready = Clock::now();
     auto result = render(generation, request, backend.get());
@@ -48,7 +48,7 @@ std::string generate_audio(const Generation &generation) {
 nlohmann::json render(const Generation &generation, Request &request, ggml_backend_t backend) {
     const auto start = Clock::now();
     const auto device = ggml_backend_get_device(backend);
-    if (!request.replay) condition(request.window, request.song, generation.model, device);
+    if (!request.replay) condition(request.window, request.song, generation, device);
     const auto ready = Clock::now();
     GraphStats dit, decoder;
     const auto latent = denoise(generation.model / "dit", request.window, backend, &dit);
@@ -61,7 +61,7 @@ nlohmann::json render(const Generation &generation, Request &request, ggml_backe
         {"language", elapsed(start, ready)}, {"dit", elapsed(ready, predicted)},
         {"decoder", elapsed(predicted, decoded)}
     };
-    return nlohmann::json{
+    nlohmann::json report{
         {"operation", "generate_audio"}, {"status", "draft"}, {"revision", revision},
         {"device", generation.device}, {"driver", ggml_backend_dev_description(device)},
         {"mode", request.replay ? "replay" : "text"},
@@ -70,6 +70,8 @@ nlohmann::json render(const Generation &generation, Request &request, ggml_backe
         {"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"seconds", duration},
         {"attribution", "ACE Music https://acemusic.ai"}
     };
+    if (!request.replay) report["language_model"] = folder(generation.language_model);
+    return report;
 }
 
 } // namespace one::flash

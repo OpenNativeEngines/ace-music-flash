@@ -12,12 +12,14 @@ namespace one::flash {
 namespace {
 
 /// Compute every sum in FP32. ggml-vulkan clamps FP16 sums without an error, and cooperative matrices
-/// returned wrong values on one driver. ggml checks these variables for presence on first use.
+/// returned wrong values on one driver. Integer products would round the inputs of quantized matrices to
+/// 8 bits as well. ggml checks these variables for presence on first use.
 /// Vectors decoded by cooperative matrices are listed because ggml enables that extension on its own.
 void require_fp32() {
     if (std::getenv("ONE_FLASH_FAST_VULKAN")) return;
     for (const auto *name : {"GGML_VK_DISABLE_F16", "GGML_VK_DISABLE_COOPMAT", "GGML_VK_DISABLE_COOPMAT2",
-                             "GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR"}) {
+                             "GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR",
+                             "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT"}) {
 #ifdef _WIN32
         const int status = _putenv_s(name, "1");
 #else
