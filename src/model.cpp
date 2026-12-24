@@ -82,8 +82,12 @@ std::string sha256(std::istream &input) {
 void verify_file(const std::filesystem::path &root, const ModelFile &file) {
     const auto path = root / file.path;
     std::error_code ec;
+    if (std::filesystem::status(path, ec).type() == std::filesystem::file_type::not_found &&
+        (!ec || ec == std::errc::no_such_file_or_directory)) {
+        throw ModelMissing("Missing model file: " + file.path);
+    }
     if (!std::filesystem::is_regular_file(path, ec) || std::filesystem::file_size(path, ec) != file.size) {
-        throw ModelError(std::string("Missing file or incorrect length: ") + file.path);
+        throw ModelError(std::string("Unreadable file or incorrect length: ") + file.path);
     }
     std::ifstream input(path, std::ios::binary);
     if (!input) throw ModelError(std::string("Cannot open ") + file.path);

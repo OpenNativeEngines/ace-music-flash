@@ -40,16 +40,30 @@ void text_encoders(Window &window, const Song &song, const std::filesystem::path
     const auto lyrics = "# Languages\n" + song.language + "\n\n# Lyric\n" + song.lyrics + "<|endoftext|>\n";
     window.prompt_ids = tokenize(tokenizer.get(), caption);
     window.lyric_ids = tokenize(tokenizer.get(), lyrics);
-    if (window.prompt_ids.size() > contract::max_prompt || window.lyric_ids.size() > contract::max_lyrics) {
-        throw RequestError("Shorten the caption or lyrics to fit the Flash text encoders");
-    }
+    if (window.prompt_ids.size() > contract::max_prompt)
+        throw RequestError("Caption exceeds 512 encoded tokens", "caption", "Shorten the caption.");
+    if (window.lyric_ids.size() > contract::max_lyrics)
+        throw RequestError("Lyrics exceed 2048 encoded tokens", "lyrics", "Shorten the lyrics.");
 }
 
 } // namespace
 
-void condition(Window &window, const Song &song, const Generation &generation, ggml_backend_dev_t device) {
-    text_encoders(window, song, generation.model / "dit" / "tokenizer" / "tokenizer.json");
-    const auto model = load_language_model(generation.model / folder(generation.language_model), device);
+void check_inputs(Request &request, const std::filesystem::path &root) try {
+    if (request.replay) return;
+    text_encoders(request.window, request.song, root / "dit" / "tokenizer" / "tokenizer.json");
+    const auto tokenizer = load_tokenizer(root / folder(request.language_model) / "tokenizer.json");
+    check_context(tokenize(tokenizer.get(), music_prompt(request.song)).size(), request.song.frames);
+} catch (const RequestError &) {
+    throw;
+} catch (const std::exception &error) {
+    throw ModelError(error.what());
+}
+
+void condition(Request &request, const std::filesystem::path &root, ggml_backend_dev_t device) {
+    auto &window = request.window;
+    const auto &song = request.song;
+    if (window.prompt_ids.empty()) text_encoders(window, song, root / "dit" / "tokenizer" / "tokenizer.json");
+    const auto model = load_language_model(root / folder(request.language_model), device);
     window.music_tokens = generate_tokens(model.get(), music_prompt(song), song.frames, window.seed);
 }
 

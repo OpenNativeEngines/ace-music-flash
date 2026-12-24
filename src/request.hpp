@@ -1,5 +1,6 @@
 #pragma once
 
+#include <one/flash.hpp>
 #include "inference.hpp"
 #include "contract.hpp"
 #include <nlohmann/json.hpp>
@@ -9,7 +10,13 @@ namespace one::flash {
 
 class RequestError : public std::invalid_argument {
 public:
-    using std::invalid_argument::invalid_argument;
+    RequestError(std::string message, nlohmann::json field,
+                 std::string hint,
+                 std::string code = "invalid_request")
+        : std::invalid_argument(message), field(field), hint(hint), code(code) {}
+
+    nlohmann::json field;
+    std::string hint, code;
 };
 
 struct Song {
@@ -23,12 +30,14 @@ struct Song {
 };
 
 struct Request {
-    bool replay;
+    bool replay = false;
+    LanguageModel language_model = LanguageModel::bf16;
     Window window;
     Song song;
 };
 
-Request parse_request(const nlohmann::json &input);
-Request read_request(const std::filesystem::path &path);
+Request parse_request(const nlohmann::json &input, std::optional<LanguageModel> legacy = {},
+                      std::string duration = {});
+Request read_request(const std::filesystem::path &path, std::optional<LanguageModel> legacy = {});
 
 } // namespace one::flash

@@ -8,7 +8,9 @@ namespace one::flash {
 
 class OutputError : public std::runtime_error {
 public:
-    using std::runtime_error::runtime_error;
+    OutputError(const std::string &message, const char *field = "--output")
+        : std::runtime_error(message), field(field) {}
+    const char *field;
 };
 
 /// Reject common path mistakes before reading the model. Creation remains exclusive at export.

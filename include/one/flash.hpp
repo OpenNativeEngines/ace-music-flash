@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <stdexcept>
 #include <filesystem>
@@ -26,8 +27,9 @@ struct Generation {
     std::filesystem::path output;
     std::filesystem::path latents;
     std::string device = "Vulkan0";
-    /// Replay mode does not use the language model.
-    LanguageModel language_model = LanguageModel::bf16;
+    /// Omit to use the request selection or BF16. An explicit folder conflicts with
+    /// language_model_quantization. Replay never loads a language model.
+    std::optional<LanguageModel> language_model;
 };
 
 /// Run a single draft request and return a JSON report. Model files must be local.

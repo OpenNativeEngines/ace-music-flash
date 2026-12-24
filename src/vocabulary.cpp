@@ -69,9 +69,12 @@ gguf_context_ptr vocabulary(const std::filesystem::path &path, std::size_t padde
     return metadata;
 }
 
+/// Pass an empty device list because llama otherwise enumerates GPUs even for vocabulary-only loads.
 llama_model_ptr load_tokenizer(const std::filesystem::path &path) {
     auto metadata = vocabulary(path);
     auto params = llama_model_default_params();
+    ggml_backend_dev_t devices[] = {nullptr};
+    params.devices = devices;
     params.vocab_only = true;
     params.n_gpu_layers = 0;
     llama_model_ptr model(llama_model_init_from_user(metadata.get(), nullptr, nullptr, params));

@@ -5,6 +5,23 @@ report to stdout and diagnostic messages to stderr. Use a new path for each outp
 Unknown fields and duplicate keys are errors. CRLF and CR are normalized to LF.
 The flag `--draft` opts into an experimental API. It does not accept a model license.
 
+## Check before generating
+
+Use the same request file (up to 4 MiB) for checking and generation. Checks need no
+`--draft` flag and never run inference or write output. Only generation requires opt-in.
+
+| Arguments after `check` | `request_check` | `available` | `device` | `model_verified` |
+| --- | --- | --- | --- | --- |
+| None or just `--device NAME` | `unchecked` | true | Probed name | false |
+| `--model DIR` | `unchecked` | true | Probed name | true |
+| `--request FILE` | `static` | null | null | false |
+| `--request FILE --device NAME` | `static` | true | Probed name | false |
+| `--request FILE --model DIR` | `verified` | true | Probed name | true |
+
+Model checks accept an explicit device. Static checks skip checkpoint and tokenizer access.
+An explicit `--mode` must agree with the request. A verified text request fits both text
+encoders and the 24,576-token limit for the formatted language prompt plus music frames.
+
 ## Local files
 
 Point `--model` to the root of the pinned checkpoint. Keep the following files from
@@ -20,9 +37,16 @@ revision `24af681c6be59f85cca8213a898de2e0b854ea04`.
 
 ### Language model
 
-`--language-model` selects one of the three official folders for `check` and `generate_audio`.
-Only this folder has to exist. If it is missing, incomplete or different from the pinned revision,
-the command fails with `model_invalid`. The engine never falls back to another folder.
+For text requests, omit `language_model_quantization` for `lm`, or set it to `"8-bit"`
+for `lm-int8` or `"4-bit"` for `lm-int4`. The draft declaration in
+`operations.generate_audio.options` uses a null default to indicate no override.
+An explicit JSON null is invalid. The legacy `--language-model` flag selects a folder
+when the field is absent. Supplying both is an error even when the selections agree.
+These rules also apply to `measure-gpu`. Only the selected folder is required.
+The engine never falls back to another folder.
+
+Valid `dit_precision` and `low_vram` selections (including `false`) and language model
+quantization in replay return `unsupported_option`. Malformed values return `invalid_request`.
 Replay mode validates `--language-model` but does not load a language model or include
 `language_model` in the report.
 
@@ -99,7 +123,7 @@ Do not use it for songs: it is known to encode lyrics incorrectly.
 
 ## Output and errors
 
-A WAV contains 1,920 interleaved stereo frames per music ID at 48,000 Hz, with 32-bit
+The generation report declares `encoding` as `f32le`. A WAV contains 1,920 interleaved stereo frames per music ID at 48,000 Hz, with 32-bit
 floating-point samples. Optional `--latents` writes raw little-endian float32 rows in
 `[music_tokens, 128]` order. In text mode, `language_model` names the folder used. Stage
 durations are in seconds and include weight loading.
@@ -112,11 +136,17 @@ a GPU profiler. Windows also reports the peak process working set in bytes when 
 Graph counts and buffer sizes cannot establish GPU utilization. Use the optional
 [Windows measurement tool](gpu-usage.md) to sample GPU engine activity during rendering.
 
+Failures set `available` to false. Read `error.code` and `error.field` (null for a general
+failure), and show `error.message` and `error.hint` for recovery. Request validation precedes
+output checks, checkpoint verification, token limits and the device probe, in that order.
+
 | Exit code | Error code | Action |
 | --- | --- | --- |
 | 0 | Success | Read the JSON result |
 | 2 | `draft_required`, `invalid_request` | Opt into the draft and correct the indicated field or option |
+| 2 | `unsupported_operation`, `unsupported_option` | Choose a supported operation or selection from `describe` |
 | 3 | `device_unavailable` | Check the Vulkan driver and adapter index |
+| 4 | `model_missing` | Supply the missing directory or file |
 | 4 | `model_invalid` | Verify the root folder, revision and complete original files |
 | 5 | `output_failed` | Choose fresh writable paths or inspect non-finite output |
 | 6 | `inference_failed` | Inspect diagnostics and device resources |

@@ -27,6 +27,10 @@ std::string describe() {
             {"duration_seconds", song.frames / contract::frames_per_second}, {"bpm", song.bpm},
             {"keyscale", song.keyscale}, {"timesignature", song.timesignature}}},
         {"language_models", language_models},
+        {"options", {{"language_model_quantization", {
+            {"name", "Language model quantization"}, {"status", "draft"},
+            {"values", {"8-bit", "4-bit"}}, {"default", nullptr}
+        }}}},
         {"samplers", {"midpoint", "euler", "ab3"}},
         {"limits", {{"frames_per_second", contract::frames_per_second}, {"max_frames", contract::max_frames},
             {"max_prompt_ids", contract::max_prompt}, {"max_lyric_ids", contract::max_lyrics},
@@ -38,6 +42,8 @@ std::string describe() {
     return json{
         {"engine", "ace-music-flash"},
         {"backend", "vulkan"},
+        {"default_device", "Vulkan0"},
+        {"checks", {{"device", "draft"}, {"model", "draft"}, {"request", "draft"}}},
         {"vulkan_compiled", vulkan_compiled},
         {"model", {{"id", "ACE-Music/ACE-Music-V1-Flash"}, {"revision", revision}}},
         {"target", "windows-x64"},
