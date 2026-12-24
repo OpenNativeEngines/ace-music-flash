@@ -122,7 +122,7 @@ Song read_song(const json &input, const std::string &duration) {
     if (input.contains("duration_seconds")) {
         const auto &seconds = input.at("duration_seconds");
         if (!seconds.is_number())
-            throw RequestError("Expected a finite duration within the supported range", "duration_seconds",
+            throw RequestError("Expected a finite JSON number", "duration_seconds",
                                "Use a number from 0.04 to 30.72 in steps of 0.04.");
         song.frames = frames(duration.empty() ? seconds.dump() : duration);
     }
@@ -137,7 +137,9 @@ LanguageModel select_language(const json &input, bool replay, std::optional<Lang
         if (!input.contains(key)) continue;
         const auto &choice = input.at(key);
         if (choice != "8-bit" && choice != "4-bit" && !(key != lm && choice == "BF16"))
-            throw RequestError("Invalid precision selection", std::string(key), "Use 8-bit or 4-bit, or omit the option.");
+            throw RequestError("Invalid precision selection", std::string(key),
+                               key == lm && !replay ? "Use 8-bit or 4-bit, or omit the option."
+                                                    : "Omit this option for the selected engine and mode.");
     }
     if (legacy && input.contains(lm))
         throw RequestError("Two language model selections", lm, "Remove --language-model or omit the JSON field.");

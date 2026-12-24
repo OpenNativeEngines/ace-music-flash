@@ -29,7 +29,7 @@ public:
             if (!key.starts_with("--"))
                 throw RequestError("Unexpected positional argument", nullptr, "Remove the extra argument.");
             if (values.contains(key))
-                throw RequestError("Unexpected argument: " + key, key, "Use each supported flag once.");
+                throw RequestError("Repeated flag: " + key, key, "Use each supported flag once.");
             if (key == "--draft") {
                 values[key] = "yes";
             } else {

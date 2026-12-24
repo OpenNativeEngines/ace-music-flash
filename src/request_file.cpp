@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <fstream>
 #include <set>
+#include <string_view>
 
 namespace one::flash {
 namespace {
@@ -103,6 +104,15 @@ private:
     std::vector<std::set<std::string>> keys;
 };
 
+/// Leave syntax errors to the full parser so it reports file-relative positions.
+bool overflows(std::string_view literal) try {
+    RequestParser number;
+    if (json::sax_parse(literal, &number)) return false;
+    return number.overflow_length == literal.size();
+} catch (const RequestError &) {
+    return false;
+}
+
 /// JSON numbers can exceed double. On overflow, mark only those literals as null (invalid
 /// for every field) so syntax, duplicate keys and mode still take precedence over bounds.
 void mark_overflows(std::string &data) {
@@ -114,10 +124,7 @@ void mark_overflows(std::string &data) {
             const auto start = i;
             i = data.find_first_not_of("0123456789+-.eE", start);
             if (i == std::string::npos) i = data.size();
-            RequestParser number;
-            if (!json::sax_parse(data.begin() + start, data.begin() + i, &number)) {
-                if (number.overflow_length != i - start)
-                    throw RequestError("Malformed number", "--request", "Use valid JSON number syntax.");
+            if (overflows(std::string_view(data).substr(start, i - start))) {
                 data.replace(start, 4, "null");
                 std::fill(data.begin() + start + 4, data.begin() + i, ' ');
             }
@@ -135,7 +142,7 @@ Request read_request(const std::filesystem::path &path, std::optional<LanguageMo
         mark_overflows(data);
         parser = RequestParser{};
         if (!json::sax_parse(data, &parser))
-            throw RequestError("Number out of range", "--request", "Use finite values within the declared limits.");
+            throw RequestError("Malformed number", "--request", "Use valid JSON number syntax.");
     }
     return parse_request(parser.input, legacy, parser.duration);
 }
