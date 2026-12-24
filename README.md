@@ -32,8 +32,10 @@ run the same CMake commands. The binary needs MoltenVK and the loader at run tim
 cover macOS.
 
 `describe` reports the proposed [ONE](https://github.com/OpenNativeEngines/spec) contract
-without loading a driver or reading a checkpoint. `check` runs a known matrix product on
-the selected adapter. Generation requires a Vulkan device. The scheduler can assign individual
+without loading a driver or reading a checkpoint. Plain `check` runs a known matrix product on
+the selected adapter. Use `check --request examples/piano.json` for static validation without
+a driver or checkpoint. Add `--device Vulkan0` to probe the adapter, or `--model DIR` to
+verify the checkpoint, formatted token counts and device together. Generation requires a Vulkan device. The scheduler can assign individual
 operators to the CPU, and the final inverse STFT runs on the CPU.
 
 ## Measure GPU usage on Windows (Draft)
@@ -54,12 +56,13 @@ Use a local copy of the [supported checkpoint revision](https://huggingface.co/A
 only under the [applicable model terms](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).
 Keep the original file layout. The engine verifies file sizes and digests before inference.
 It never downloads weights or writes a converted checkpoint. See the [request guide](docs/requests.md)
-for required files, defaults, replay mode and error codes. `--language-model lm-int8` or `lm-int4` uses
-a smaller official language model.
+for required files, defaults, replay mode and error codes. To use a smaller official language model,
+add `"language_model_quantization": "8-bit"` or `"4-bit"` to the request. The legacy
+`--language-model` flag remains available when this field is absent.
 
 ```powershell
 $model = "D:\models\ACE-Music-V1-Flash"
-& $engine check --model $model
+& $engine check --model $model --request examples/piano.json
 & $engine generate_audio --draft --model $model --request examples/piano.json --output piano.wav
 ```
 

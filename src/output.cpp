@@ -98,10 +98,12 @@ void wave_header(NewFile &file, std::uint32_t frames) {
 
 void check_outputs(const std::filesystem::path &wav, const std::filesystem::path &rows) {
     const auto audio = destination(wav);
-    if (!rows.empty()) {
+    if (!rows.empty()) try {
         const auto latents = destination(rows);
         if (audio == latents) throw OutputError("Choose separate paths for audio and latents");
         require_writable(latents);
+    } catch (const OutputError &error) {
+        throw OutputError(error.what(), "--latents");
     }
     require_writable(audio);
 }
@@ -116,11 +118,13 @@ void write_output(const std::filesystem::path &wav, const std::filesystem::path 
     wave_header(audio, static_cast<std::uint32_t>(pcm.size() / 2));
     audio.write(pcm.data(), pcm.size_bytes());
     audio.finish();
-    if (!rows.empty()) {
+    if (!rows.empty()) try {
         NewFile data(rows);
         data.write(latent.data(), latent.size_bytes());
         data.finish();
         data.keep();
+    } catch (const OutputError &error) {
+        throw OutputError(error.what(), "--latents");
     }
     audio.keep();
 }

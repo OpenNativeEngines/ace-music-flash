@@ -28,9 +28,10 @@ nlohmann::json graph_info(const GraphStats &stats) {
 
 std::string generate_audio(const Generation &generation) {
     const auto start = Clock::now();
-    auto request = read_request(generation.request);
+    auto request = read_request(generation.request, generation.language_model);
     check_outputs(generation.output, generation.latents);
-    verify_model(generation.model, request.replay, generation.language_model);
+    verify_model(generation.model, request.replay, request.language_model);
+    check_inputs(request, generation.model);
     const auto backend = open_device(generation.device);
     const auto ready = Clock::now();
     auto result = render(generation, request, backend.get());
@@ -48,7 +49,7 @@ std::string generate_audio(const Generation &generation) {
 nlohmann::json render(const Generation &generation, Request &request, ggml_backend_t backend) {
     const auto start = Clock::now();
     const auto device = ggml_backend_get_device(backend);
-    if (!request.replay) condition(request.window, request.song, generation, device);
+    if (!request.replay) condition(request, generation.model, device);
     const auto ready = Clock::now();
     GraphStats dit, decoder;
     const auto latent = denoise(generation.model / "dit", request.window, backend, &dit);
@@ -67,10 +68,10 @@ nlohmann::json render(const Generation &generation, Request &request, ggml_backe
         {"mode", request.replay ? "replay" : "text"},
         {"audio_graphs", {{"dit", graph_info(dit)}, {"decoder", graph_info(decoder)}}},
         {"music_tokens", request.window.music_tokens.size()}, {"sample_frames", pcm.size() / 2},
-        {"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"seconds", duration},
+        {"encoding", "f32le"}, {"sample_rate_hz", contract::sample_rate}, {"channels", 2}, {"seconds", duration},
         {"attribution", "ACE Music https://acemusic.ai"}
     };
-    if (!request.replay) report["language_model"] = folder(generation.language_model);
+    if (!request.replay) report["language_model"] = folder(request.language_model);
     return report;
 }
 

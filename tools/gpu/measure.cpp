@@ -26,7 +26,7 @@ using Clock = std::chrono::steady_clock;
 void check_replay_ids(std::string_view field, std::span<const std::int32_t> ids, int count) {
     if (std::ranges::any_of(ids, [count](auto id) { return id >= count; })) {
         throw RequestError(std::format("Synthetic replay supports {} from 0 to {}. Use --model for larger IDs.",
-                                       field, count - 1));
+                                       field, count - 1), std::string(field));
     }
 }
 
@@ -42,9 +42,10 @@ ggml_backend_ptr open_backend(const std::string &device, bool synthetic) {
 }
 
 /// Write small models in the released layout. Replay does not need the language model.
-void make_models(const Generation &job, bool replay) {
+void make_models(const Generation &job, const Request &request) {
     constexpr std::array bits{32, 8, 4};
-    if (!replay) test::make_lm(job.model / folder(job.language_model), bits.at(static_cast<std::size_t>(job.language_model)));
+    const auto variant = request.language_model;
+    if (!request.replay) test::make_lm(job.model / folder(variant), bits.at(static_cast<std::size_t>(variant)));
     test::make_dit(job.model / "dit");
     test::make_decoder(job.model / "decoder");
 }
@@ -87,26 +88,28 @@ void print_report(const json &report) {
 
 int run(int argc, Path::value_type **argv) {
     Options options(argc, argv, 1);
-    if (options.take("--draft").empty()) {
-        return failure(2, "draft_required", "Use --draft to opt into this experimental operation");
-    }
+    const auto draft = options.take("--draft");
     const auto model = options.take("--model");
-    const auto path = options.required("--request");
+    const auto path = options.take("--request");
     const auto device = options.take("--device", "Vulkan0").string();
-    const auto language = language_model(options);
+    const auto legacy = language_model(options);
     options.validate();
-    auto request = read_request(path);
+    if (draft.empty())
+        return failure(2, "draft_required", "Measurement is experimental", "--draft", "Pass --draft to opt in.");
+    auto request = read_request(Options::required("--request", path), legacy);
+    const auto language = request.language_model;
     const bool synthetic = model.empty();
     if (!synthetic) {
         verify_model(model, request.replay, language);
+        check_inputs(request, model);
     } else if (request.replay) {
         check_replay_ids("prompt_ids", request.window.prompt_ids, test::dit_text_rows);
         check_replay_ids("lyric_ids", request.window.lyric_ids, test::non_finite_lyric_id);
     }
     const auto backend = open_backend(device, synthetic);
     test::Directory dir("gpu");
-    const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device, language};
-    if (synthetic) make_models(job, request.replay);
+    const Generation job{synthetic ? dir.root : model, path, dir.root / "sample.wav", {}, device, legacy};
+    if (synthetic) make_models(job, request);
 #ifdef _WIN32
     const auto pid = GetCurrentProcessId();
 #else

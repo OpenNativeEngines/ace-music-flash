@@ -16,6 +16,11 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+class ModelMissing : public ModelError {
+public:
+    using ModelError::ModelError;
+};
+
 /// Official folders in the order of LanguageModel.
 inline constexpr std::array<std::string_view, 3> language_models{"lm", "lm-int8", "lm-int4"};
 

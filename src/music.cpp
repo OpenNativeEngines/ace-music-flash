@@ -1,4 +1,5 @@
 #include "music.hpp"
+#include "request.hpp"
 #include "contract.hpp"
 #include "vocabulary.hpp"
 #include <algorithm>
@@ -68,12 +69,17 @@ void process(llama_context *context, llama_batch_ext *batch, std::span<const lla
 
 } // namespace
 
+void check_context(std::size_t tokens, int frames) {
+    if (tokens + frames > 24576)
+        throw RequestError("Prompt and output exceed 24576 tokens", "caption", "Shorten the caption or lyrics.");
+}
+
 std::vector<std::int32_t> generate_tokens(llama_model *model, const std::string &prompt,
                                           int frames, std::uint64_t seed) {
     const auto first = first_token(model);
     const auto ids = tokenize(model, prompt);
     const auto count = ids.size() + frames;
-    if (count > 24576) throw std::invalid_argument("Prompt and output exceed the Flash context");
+    check_context(ids.size(), frames);
     auto params = llama_context_default_params();
     params.n_ctx = static_cast<std::uint32_t>((count + 255) / 256 * 256);
     params.n_batch = batch_size;
