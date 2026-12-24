@@ -27,7 +27,8 @@ struct Generation {
     std::filesystem::path output;
     std::filesystem::path latents;
     std::string device = "Vulkan0";
-    /// Replay mode does not use the language model.
+    /// Omit to use the request selection or BF16. An explicit folder conflicts with
+    /// language_model_quantization. Replay never loads a language model.
     std::optional<LanguageModel> language_model;
 };
 

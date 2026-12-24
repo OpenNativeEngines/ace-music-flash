@@ -10,12 +10,13 @@ namespace one::flash {
 
 class RequestError : public std::invalid_argument {
 public:
-    RequestError(std::string message, std::string field = "--request",
-                 std::string hint = "Correct the indicated input using the draft request guide.",
+    RequestError(std::string message, nlohmann::json field,
+                 std::string hint,
                  std::string code = "invalid_request")
         : std::invalid_argument(message), field(field), hint(hint), code(code) {}
 
-    std::string field, hint, code;
+    nlohmann::json field;
+    std::string hint, code;
 };
 
 struct Song {

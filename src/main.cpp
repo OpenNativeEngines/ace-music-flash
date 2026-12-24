@@ -8,7 +8,7 @@ using namespace one::flash::cli;
 
 int run(int argc, Path::value_type **argv) {
     const auto command = argc > 1 ? Path(argv[1]).string() : "";
-    if (command.empty()) throw RequestError("Missing command", "command", "Use describe, check or generate_audio.");
+    if (command.empty()) throw RequestError("Missing command", nullptr, "Use describe, check or generate_audio.");
     if (command != "describe" && command != "check" && command != "generate_audio")
         return failure(2, "unsupported_operation", "Unknown operation", nullptr, "Use describe, check or generate_audio.");
     Options options(argc, argv, 2);
@@ -26,7 +26,7 @@ int run(int argc, Path::value_type **argv) {
         const auto mode = options.take("--mode").string();
         options.validate();
         if (!mode.empty() && mode != "replay" && mode != "text")
-            throw RequestError("Expected mode text or replay", "--mode");
+            throw RequestError("Expected mode text or replay", "--mode", "Use --mode text or --mode replay.");
         Request request;
         request.replay = mode == "replay";
         request.language_model = language.value_or(LanguageModel::bf16);

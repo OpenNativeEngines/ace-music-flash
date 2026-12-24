@@ -26,7 +26,9 @@ public:
     Options(int argc, Path::value_type **argv, int first) {
         for (int i = first; i < argc; ++i) {
             const auto key = Path(argv[i]).string();
-            if (!key.starts_with("--") || values.contains(key))
+            if (!key.starts_with("--"))
+                throw RequestError("Unexpected positional argument", nullptr, "Remove the extra argument.");
+            if (values.contains(key))
                 throw RequestError("Unexpected argument: " + key, key, "Use each supported flag once.");
             if (key == "--draft") {
                 values[key] = "yes";
@@ -64,7 +66,8 @@ inline std::optional<LanguageModel> language_model(Options &options) {
     if (name.empty()) return {};
     const auto match = std::ranges::find(language_models, name);
     if (match == language_models.end())
-        throw RequestError("Expected language model lm, lm-int8 or lm-int4", "--language-model");
+        throw RequestError("Expected language model lm, lm-int8 or lm-int4", "--language-model",
+                           "Select a folder listed in language_models.");
     return static_cast<LanguageModel>(match - language_models.begin());
 }
 

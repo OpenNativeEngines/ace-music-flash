@@ -25,8 +25,8 @@ using Clock = std::chrono::steady_clock;
 
 void check_replay_ids(std::string_view field, std::span<const std::int32_t> ids, int count) {
     if (std::ranges::any_of(ids, [count](auto id) { return id >= count; })) {
-        throw RequestError(std::format("Synthetic replay supports {} from 0 to {}. Use --model for larger IDs.",
-                                       field, count - 1), std::string(field));
+        throw RequestError(std::format("Synthetic replay supports {} from 0 to {}.",
+                                       field, count - 1), std::string(field), "Use --model for larger IDs.");
     }
 }
 
